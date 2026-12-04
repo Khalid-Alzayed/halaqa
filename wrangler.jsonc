@@ -1,0 +1,14 @@
+{
+  "name": "halaqa",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "halaqa-db",
+      // الصق هنا الـ Database ID من صفحة قاعدة D1 / paste your D1 Database ID here
+      "database_id": "5caad5b5-77e9-4d6a-a909-1d57dd958a78"
+    }
+  ]
+}
