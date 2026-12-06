@@ -127,7 +127,7 @@ export async function handleApi(request, env, parts) {
         if (i < 1 || !FIELD.test(f)) return J({ error: "filter" }, 400);
         q += " AND json_extract(data, ?) = ?"; b.push("$." + f, v);
       }
-      const { results } = await db.prepare(q + " ORDER BY path LIMIT 5000").bind(...b).all();
+      const { results } = await db.prepare(q + " ORDER BY path LIMIT 20000").bind(...b).all();
       return J({ docs: results.map(r => ({ id: r.path.split("/").pop(), data: JSON.parse(r.data) })) });
     }
 
