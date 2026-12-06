@@ -1,8 +1,18 @@
 // API سجل الحلقة — Cloudflare Worker + D1 (binding اسمه DB)
 // المتغيرات المطلوبة: JOIN_CODE (رمز المعلمين) و ADMIN_CODE (رمز المشرف)
+//
+// نموذج البيانات (v2):
+//   teachers/<tid>          { name, legacy, t }                      — كل معلم = حلقة
+//   students/<sid>          { name, num, hid, order, mode, last, archived?, moves[] }
+//                           hid = رقم المعلم (الحلقة) الحالية للطالب، num = رقم الطالب الدائم
+//   recs/<sid>_<date>       { sid, date, hid, name, mode, att, ..., note? }  — سجل يوم واحد لطالب واحد
+//   meta/migrated           { at }                                    — علامة ترحيل البيانات القديمة
+// المسارات القديمة (studs/, days/, h/<tid>/...) تبقى للقراءة فقط وتُرحَّل تلقائياً.
+
 const J = (d, s = 200) => new Response(JSON.stringify(d), {
   status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const SEG = /^[A-Za-z0-9_\-.~:@+]{1,200}$/;
+const FIELD = /^[A-Za-z]{1,20}$/;
 const okPath = (p, even) => { const a = p.split("/");
   return p.length <= 1000 && a.length <= 16 && a.every(s => SEG.test(s) && s !== "." && s !== "..") && (a.length % 2 === 0) === even; };
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
@@ -11,6 +21,7 @@ const rnd = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); retur
 const same = (a, b) => { if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
   let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; };
 const isObj = v => v && typeof v === "object" && !Array.isArray(v);
+const clone = o => JSON.parse(JSON.stringify(o));
 const merge = (a, b) => { for (const k in b) { if (isObj(b[k]) && isObj(a[k])) merge(a[k], b[k]); else a[k] = b[k]; } return a; };
 const MAX = 256 * 1024;
 
@@ -28,6 +39,16 @@ export async function handleApi(request, env, parts) {
     "INSERT INTO docs(path,parent,date,data,updated) VALUES(?,?,?,?,?) " +
     "ON CONFLICT(path) DO UPDATE SET data=excluded.data,date=excluded.date,updated=excluded.updated")
     .bind(p, p.split("/").slice(0, -1).join("/"), typeof d.date === "string" ? d.date : null, JSON.stringify(d), Date.now());
+  const putNew = (p, d) => db.prepare(
+    "INSERT OR IGNORE INTO docs(path,parent,date,data,updated) VALUES(?,?,?,?,?)")
+    .bind(p, p.split("/").slice(0, -1).join("/"), typeof d.date === "string" ? d.date : null, JSON.stringify(d), Date.now());
+  const getDoc = async p => { const r = await db.prepare("SELECT data FROM docs WHERE path=?").bind(p).first(); return r ? JSON.parse(r.data) : null; };
+  const listDocs = async parent => (await db.prepare("SELECT path,data FROM docs WHERE parent=?").bind(parent).all()).results
+    .map(r => ({ id: r.path.split("/").pop(), data: JSON.parse(r.data) }));
+  const nextNum = async () => {
+    const r = await db.prepare("SELECT MAX(CAST(json_extract(data,'$.num') AS INTEGER)) AS m FROM docs WHERE parent='students'").first();
+    return (r && r.m ? r.m : 0) + 1;
+  };
   const route = parts.join("/");
   const url = new URL(request.url), m = request.method;
   try {
@@ -43,7 +64,7 @@ export async function handleApi(request, env, parts) {
       const tid = "t" + rnd(8), token = rnd(24);
       await db.batch([
         db.prepare("INSERT INTO auth(token_hash,tid,admin,created) VALUES(?,?,?,?)").bind(await sha(token), tid, admin ? 1 : 0, Date.now()),
-        put("teachers/" + tid, { name: n, legacy: admin, t: Date.now() }),
+        put("teachers/" + tid, { name: n, legacy: false, t: Date.now() }),
       ]);
       return J({ token, tid, admin });
     }
@@ -53,26 +74,45 @@ export async function handleApi(request, env, parts) {
     const token = h.startsWith("Bearer ") ? h.slice(7) : "";
     const u = token && await db.prepare("SELECT tid,admin FROM auth WHERE token_hash=?").bind(await sha(token)).first();
     if (!u) return J({ error: "auth" }, 401);
-    const canWrite = p => u.admin === 1 || p === "teachers/" + u.tid || p.startsWith("h/" + u.tid + "/");
+    const isAdmin = u.admin === 1;
 
-    if (route === "me") return J({ tid: u.tid, admin: u.admin === 1 });
+    if (route === "me") return J({ tid: u.tid, admin: isAdmin });
 
     if (route === "doc") {
       const p = url.searchParams.get("p") || "";
       if (!okPath(p, true)) return J({ error: "path" }, 400);
-      if (m === "GET") {
-        const r = await db.prepare("SELECT data FROM docs WHERE path=?").bind(p).first();
-        return J({ exists: !!r, data: r ? JSON.parse(r.data) : null });
+      if (m === "GET") { const d = await getDoc(p); return J({ exists: !!d, data: d }); }
+
+      const top = p.split("/")[0];
+      const old = await getDoc(p);
+      let next = null;
+      if (m === "PUT") next = await body(request);
+      else if (m === "PATCH") { if (!old) return J({ error: "missing" }, 400); next = merge(clone(old), await body(request)); }
+      else if (m !== "DELETE") return J({ error: "method" }, 405);
+
+      // الصلاحيات
+      if (!isAdmin) {
+        if (top === "teachers") { if (p !== "teachers/" + u.tid) return J({ error: "forbidden" }, 403); }
+        else if (top === "students") {
+          if (m === "DELETE") return J({ error: "forbidden" }, 403);            // الطلاب لا يُحذفون، يُؤرشفون
+          if (old && old.hid !== u.tid) return J({ error: "forbidden" }, 403);
+          if (next.hid !== u.tid) return J({ error: "forbidden" }, 403);         // النقل عبر /api/move فقط
+          if (old && old.num !== undefined) next.num = old.num;                  // رقم الطالب ثابت
+          if (old && old.moves) next.moves = old.moves;
+        }
+        else if (top === "recs") {
+          if (old && old.hid !== u.tid) return J({ error: "forbidden" }, 403);
+          if (next && next.hid !== u.tid) return J({ error: "forbidden" }, 403);
+        }
+        else if (!p.startsWith("h/" + u.tid + "/")) return J({ error: "forbidden" }, 403);
       }
-      if (!canWrite(p)) return J({ error: "forbidden" }, 403);
-      if (m === "PUT") { await put(p, await body(request)).run(); return J({ ok: 1 }); }
-      if (m === "PATCH") {
-        const r = await db.prepare("SELECT data FROM docs WHERE path=?").bind(p).first();
-        if (!r) return J({ error: "missing" }, 400);
-        await put(p, merge(JSON.parse(r.data), await body(request))).run();
-        return J({ ok: 1 });
+      if (top === "students" && next) {
+        if (old && old.num !== undefined) next.num = old.num;
+        else next.num = await nextNum();                                       // الخادم يعطي الرقم، لا المتصفح
       }
       if (m === "DELETE") { await db.prepare("DELETE FROM docs WHERE path=?").bind(p).run(); return J({ ok: 1 }); }
+      await put(p, next).run();
+      return J({ ok: 1 });
     }
 
     if (route === "coll" && m === "GET") {
@@ -82,24 +122,79 @@ export async function handleApi(request, env, parts) {
       const gte = url.searchParams.get("gte"), lte = url.searchParams.get("lte");
       if (gte) { q += " AND date>=?"; b.push(gte); }
       if (lte) { q += " AND date<=?"; b.push(lte); }
-      const { results } = await db.prepare(q + " ORDER BY path LIMIT 2000").bind(...b).all();
+      for (const e of url.searchParams.getAll("eq").slice(0, 3)) {
+        const i = e.indexOf(":"); const f = e.slice(0, i), v = e.slice(i + 1);
+        if (i < 1 || !FIELD.test(f)) return J({ error: "filter" }, 400);
+        q += " AND json_extract(data, ?) = ?"; b.push("$." + f, v);
+      }
+      const { results } = await db.prepare(q + " ORDER BY path LIMIT 5000").bind(...b).all();
       return J({ docs: results.map(r => ({ id: r.path.split("/").pop(), data: JSON.parse(r.data) })) });
     }
 
-    // استيراد ملف تصدير/نسخة احتياطية إلى حلقة المستخدم
+    // نقل طالب إلى حلقة أخرى — المشرف، أو المعلم الحالي للطالب
+    if (route === "move" && m === "POST") {
+      const { sid, to } = await body(request);
+      if (!SEG.test(String(sid || "")) || !SEG.test(String(to || ""))) return J({ error: "bad" }, 400);
+      const s = await getDoc("students/" + sid);
+      if (!s) return J({ error: "no_student" }, 404);
+      if (!isAdmin && s.hid !== u.tid) return J({ error: "forbidden" }, 403);
+      if (!await getDoc("teachers/" + to)) return J({ error: "no_halaqa" }, 404);
+      if (s.hid === to) return J({ ok: 1 });
+      const at = new Date().toISOString().slice(0, 10);
+      s.moves = [...(Array.isArray(s.moves) ? s.moves : []), { from: s.hid, to, at, by: u.tid }];
+      s.hid = to; s.order = Date.now(); delete s.archived;
+      await put("students/" + sid, s).run();
+      return J({ ok: 1 });
+    }
+
+    // ترحيل البيانات القديمة (مرة واحدة، المشرف فقط)
+    if (route === "migrate" && m === "POST") {
+      if (!isAdmin) return J({ error: "forbidden" }, 403);
+      if (await getDoc("meta/migrated")) return J({ migrated: false });
+      const teachers = await listDocs("teachers");
+      let num = await nextNum(), ns = 0, nr = 0; const st = [];
+      for (const t of teachers) {
+        const base = t.data.legacy ? "" : "h/" + t.id + "/";
+        for (const s of await listDocs(base + "studs")) {
+          st.push(putNew("students/" + s.id, { ...s.data, hid: t.id, num: num++ })); ns++;
+        }
+        for (const d of await listDocs(base + "days")) {
+          const en = isObj(d.data.entries) ? d.data.entries : {};
+          for (const sid in en) { if (!SEG.test(sid)) continue;
+            st.push(putNew("recs/" + sid + "_" + d.data.date, { ...en[sid], sid, date: d.data.date, hid: t.id })); nr++; }
+        }
+      }
+      st.push(put("meta/migrated", { at: Date.now(), students: ns, recs: nr }));
+      for (let i = 0; i < st.length; i += 40) await db.batch(st.slice(i, i + 40));
+      return J({ migrated: true, students: ns, recs: nr });
+    }
+
+    // استيراد ملف تصدير/نسخة احتياطية إلى حلقة المستخدم (الصيغة القديمة v1 والجديدة v2)
     if (route === "import" && m === "POST") {
       const t = await request.text();
       if (t.length > 20 * 1024 * 1024) return J({ error: "too_large" }, 413);
       const j = JSON.parse(t);
       if (!j || j.app !== "halaqa" || !isObj(j.data)) return J({ error: "bad_file" }, 400);
-      const base = u.admin === 1 ? "" : "h/" + u.tid + "/";
-      const st = [];
+      const hid = u.tid; let num = await nextNum(); const st = []; let n = 0;
+      const addStudent = async (sid, v) => {
+        if (!SEG.test(sid) || !isObj(v)) return;
+        const old = await getDoc("students/" + sid);
+        if (old && old.hid !== hid && !isAdmin) return;
+        st.push(put("students/" + sid, { ...v, hid, num: old && old.num !== undefined ? old.num : num++ })); n++;
+      };
+      const addRec = (sid, date, v) => {
+        if (!SEG.test(sid) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !isObj(v)) return;
+        st.push(put("recs/" + sid + "_" + date, { ...v, sid, date, hid })); n++;
+      };
       for (const [k, v] of Object.entries(j.data)) {
-        if (!/^(studs|days)\/[^/]+$/.test(k) || !okPath(k, true) || !isObj(v)) continue;
-        st.push(put(base + k, v));
+        const [top, id] = k.split("/");
+        if (k.split("/").length !== 2) continue;
+        if (top === "studs" || top === "students") await addStudent(id, v);
+        else if (top === "days" && isObj(v) && isObj(v.entries)) for (const sid in v.entries) addRec(sid, v.date || id, v.entries[sid]);
+        else if (top === "recs" && isObj(v)) addRec(v.sid, v.date, v);
       }
       for (let i = 0; i < st.length; i += 40) await db.batch(st.slice(i, i + 40));
-      return J({ imported: st.length });
+      return J({ imported: n });
     }
 
     return J({ error: "not_found" }, 404);
