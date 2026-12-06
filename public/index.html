@@ -61,6 +61,7 @@ input{text-align:center}
 .rate{flex:none;min-width:58px;text-align:center;border-radius:10px;padding:4px 8px;font-size:13px;font-weight:500;background:var(--soft);color:var(--pri)}.rate.none{color:var(--mute)}
 .kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:14px;margin:0;padding:0 14px 10px}.kv dt{color:var(--mute)}.kv dd{margin:0}
 .dir .more{padding:0 14px 14px}
+#aList li{flex-wrap:wrap}#aList .act{display:flex;flex-wrap:wrap;gap:6px;width:100%}#aList .tok{direction:ltr;font-family:monospace;background:var(--soft);padding:8px 10px;border-radius:10px;overflow-wrap:anywhere;width:100%;font-size:13px}
 .note{width:100%;min-height:64px;padding:10px;line-height:1.6;text-align:start}
 .hist{list-style:none;padding:0;margin:0}.hist li{padding:10px 0;border-bottom:1px solid var(--line)}.hist b{font-weight:500}.hist small{display:block;color:var(--mute)}
 .mvrow{display:flex;gap:6px;width:100%}.mvrow select{flex:1}
@@ -105,7 +106,7 @@ td.n{text-align:center}
     <h1 id="dlabel">سجل الحلقة</h1>
     <button class="nav" dir="ltr" id="next" aria-label="اليوم التالي">‹</button>
   </div>
-  <div class="hrow" id="hRow" style="display:none;margin-top:8px"><select id="hSel" style="min-height:40px"></select></div>
+  <div class="hrow" id="hRow" style="display:none;margin-top:8px"><select id="hSel" style="min-height:40px"></select><button class="nav" id="hAdm" style="width:auto;padding:0 14px;font-size:14px;height:40px">إدارة</button></div>
   <div class="prog"><span id="pcount">0 / 0</span><div class="bar"><i id="pbar" style="width:0"></i></div><button class="nav" id="todayB" style="width:auto;height:32px;padding:0 10px;font-size:13px">اليوم</button></div>
 </header>
 <main id="list"><p class="note">جاري التحميل…</p></main>
@@ -150,6 +151,11 @@ td.n{text-align:center}
   <div class="seg s3" id="sSort" style="margin:10px 0"><button data-k="name" aria-pressed="true">أبجدي</button><button data-k="rate" aria-pressed="false">التقييم</button><button data-k="prog" aria-pressed="false">التقدم</button></div>
   <div class="lbl" id="sCount"></div>
   <ul class="dir" id="sList"><li style="border:0"><p class="note">…</p></li></ul>
+</div></div>
+<div class="ov" id="ovA"><div class="sheet">
+  <h2>إدارة الحلقات <button class="x" data-close>✕</button></h2>
+  <ul class="sl" id="aList" style="margin-top:0"></ul>
+  <p class="err" id="aErr"></p>
 </div></div>
 <div class="toast" id="toast"></div>
 
@@ -454,9 +460,52 @@ async function showHist(sid){
     $("#hBody").innerHTML=(mv?`<div class="lbl">التنقلات</div><ul class="hist">${mv}</ul><div class="lbl" style="margin-top:14px">التسجيلات</div>`:"")+(rs.length?`<ul class="hist">${rs.map(e=>`<li><b>${esc(fmt(e.date,{weekday:"long",day:"numeric",month:"long",year:"numeric"}))}</b> <small>حلقة ${esc((teachers[e.hid]||{}).name||"؟")} · ${esc(summary(e))}</small></li>`).join("")}</ul>`:'<p class="note">لا توجد تسجيلات بعد</p>');
   }catch(x){$("#hBody").innerHTML='<p class="err">تعذّر تحميل السجل</p>'}
 }
+/* halaqa management */
+let aSt=null,aCounts={};
+const tName=id=>(teachers[id]||{}).name||"؟";
+const activeH=()=>Object.keys(teachers).filter(id=>!teachers[id].deleted).sort((a,b)=>(teachers[a].t||0)-(teachers[b].t||0));
+async function openAdm(){$("#aErr").textContent="";aSt=null;$("#ovA").classList.add("show");aCounts={};
+  try{const qt=await db.collection("teachers").get();const m={};qt.docs.forEach(x=>m[x.id]=x.data());teachers=m;renderH()}catch(e){}
+  if(owner){try{const q=await db.collection("students").get();q.docs.forEach(x=>{const d=x.data();if(!d.archived)aCounts[d.hid]=(aCounts[d.hid]||0)+1})}catch(e){}}
+  renderAdm()}
+function renderAdm(){
+  const ids=owner?activeH():[uid],others=id=>activeH().filter(x=>x!==id);
+  const opt=id=>others(id).map(x=>`<option value="${esc(x)}">حلقة ${esc(tName(x))}</option>`).join("");
+  let h=ids.map(id=>{const me=id===uid,n=aCounts[id]||0,st=aSt&&aSt.id===id?aSt:null;
+    let x=`<li><span style="flex:1"><b style="font-weight:500">حلقة ${esc(tName(id))}</b>${me?' <span class="num">حلقتي</span>':""}${owner?`<small style="display:block;color:var(--mute)">${n} طالب</small>`:""}</span>`;
+    if(st&&st.k==="ren")x+=`<div class="act"><input id="aName" value="${esc(tName(id))}" style="flex:1;text-align:start"><button data-a="renGo" data-id="${esc(id)}">حفظ</button><button data-a="x">إلغاء</button></div>`;
+    else if(st&&st.k==="move")x+=`<div class="act"><span style="align-self:center">نقل كل طلابها إلى:</span><select id="aTo" style="flex:1">${opt(id)}</select><button data-a="moveGo" data-id="${esc(id)}">نقل</button><button data-a="x">إلغاء</button></div>`;
+    else if(st&&st.k==="del")x+=`<div class="act">${n?`<span style="align-self:center">طلابها (${n}):</span><select id="aDel" style="flex:1"><option value="">أرشفتهم (بياناتهم تبقى)</option>${others(id).map(o=>`<option value="${esc(o)}">نقلهم إلى حلقة ${esc(tName(o))}</option>`).join("")}</select>`:""}<button class="del" data-a="delGo" data-id="${esc(id)}" style="color:var(--bad)">تأكيد حذف الحلقة</button><button data-a="x">إلغاء</button></div><small style="color:var(--mute);width:100%">يُسجَّل خروج المعلم من كل أجهزته. السجلات القديمة واسم الحلقة يبقيان في تاريخ الطلاب، وتقدر تسترجعها لاحقاً.</small>`;
+    else if(st&&st.k==="tok")x+=`<div class="act"><div class="tok">${esc(st.token)}</div><button data-a="copy">نسخ</button><button data-a="x">تم</button></div><small style="color:var(--mute);width:100%">أعطِ هذا الرمز للمعلم ليدخل من «عندي رمز دخول». رموزه القديمة توقفت.</small>`;
+    else x+=`<div class="act"><button data-a="ren" data-id="${esc(id)}">تعديل الاسم</button>${owner&&!me?`<button data-a="tok" data-id="${esc(id)}">رمز دخول جديد</button>`:""}${owner&&n&&others(id).length?`<button data-a="move" data-id="${esc(id)}">نقل الطلاب</button>`:""}${owner&&!me?`<button class="del" data-a="del" data-id="${esc(id)}">حذف</button>`:""}</div>`;
+    return x+"</li>"}).join("");
+  const del=owner?Object.keys(teachers).filter(id=>teachers[id].deleted):[];
+  if(del.length)h+=`<li style="border:0;padding-top:16px"><span class="lbl" style="margin:0">حلقات محذوفة</span></li>`+del.map(id=>`<li><span style="flex:1;color:var(--mute)">حلقة ${esc(tName(id))}</span><button data-a="restore" data-id="${esc(id)}">استرجاع</button></li>`).join("");
+  $("#aList").innerHTML=h;
+}
+$("#hAdm").onclick=()=>{if(db)openAdm()};
+$("#aList").onclick=async e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,id=b.dataset.id;$("#aErr").textContent="";
+  const call=async(path,body,ok)=>{try{const r=await window.__api(path,body);aSt=ok?ok(r):null;await openAdmKeep()}catch(x){$("#aErr").textContent="تعذّر تنفيذ العملية"}};
+  if(a==="x"){aSt=null;renderAdm();return}
+  if(a==="ren"||a==="move"||a==="del"){aSt={id,k:a};renderAdm();return}
+  if(a==="copy"){try{await navigator.clipboard.writeText(aSt.token);toast("تم النسخ")}catch(x){toast("انسخه يدوياً")}return}
+  if(a==="renGo"){const nm=$("#aName").value.trim();if(!nm)return;
+    if(!owner){try{await db.doc("teachers/"+uid).update({name:nm});aSt=null;renderAdm();toast("تم تعديل الاسم")}catch(x){$("#aErr").textContent="تعذّر تعديل الاسم"}return}
+    return call("halaqa/rename",{tid:id,name:nm})}
+  if(a==="moveGo")return call("halaqa/moveall",{tid:id,to:$("#aTo").value},r=>{toast("نُقل "+r.moved+" طالب");return null});
+  if(a==="tok")return call("halaqa/token",{tid:id},r=>({id,k:"tok",token:r.token}));
+  if(a==="delGo"){const v=$("#aDel")?$("#aDel").value:"";return call("halaqa/delete",v?{tid:id,moveTo:v}:{tid:id,archive:true},()=>{toast("حُذفت الحلقة");return null})}
+  if(a==="restore")return call("halaqa/restore",{tid:id},()=>{toast("استُرجعت الحلقة. أعطِ المعلم رمز دخول جديد");return null});
+};
+async function openAdmKeep(){const keep=aSt;await openAdm();aSt=keep;renderAdm()}
+
 /* all-students directory */
 let SD=[],sSort="name",sOpen=null,sFull=null;
-const STW={level:3,juz:2,hifz:1};
+const TOTAL=SA.reduce((a,b)=>a+b,0);
+/* how far into the Quran the student has memorized: from الناس backwards (default), or from البقرة forwards if their direction is "up" */
+function cov(s){const L=s.last||{};if(!L.surah||!L.to)return 0;
+  if(L.dir==="up")return SA.slice(0,L.surah-1).reduce((a,b)=>a+b,0)+Math.min(L.to,SA[L.surah-1]);
+  return SA.slice(L.surah).reduce((a,b)=>a+b,0)+Math.min(L.to,SA[L.surah-1])}
 function sProg(s){const L=s.last||{};
   if(s.mode==="level")return "مراجعة مستوى"+(L.lvl?": "+LN[L.lvl]:"");
   if(s.mode==="juz")return "مراجعة جزء"+(L.juz?": "+pn(L.juz):"");
@@ -469,15 +518,15 @@ async function loadDir(){
       const gs=rs.map(e=>GV[e.grade]).filter(Boolean),avg=gs.length?gs.reduce((a,b)=>a+b,0)/gs.length:0;
       let ayat=0,pres=0,abs=0,exc=0,none=0;rs.forEach(e=>{if(e.att==="حاضر"){pres++;if(!e.surah&&!e.rFrom&&!(e.juzs&&e.juzs.length))none++}if(e.att==="غائب")abs++;if(e.att==="مستأذن")exc++;
         if(e.surah&&!AWAY.includes(e.att))ayat+=cnt(e.surah,e.from,e.surah2||e.surah,e.to)});
-      return {...s,rs,avg,nr:gs.length,ayat,pres,abs,exc,none,score:(STW[s.mode]||1)*1e6+ayat}});
+      return {...s,rs,avg,nr:gs.length,ayat,pres,abs,exc,none,cv:cov(s)}});
     renderDir()}catch(x){$("#sList").innerHTML='<li style="border:0"><p class="err">تعذّر تحميل البيانات</p></li>'}
 }
 function renderDir(){
   const q=$("#sQ").value.trim();
   let L=SD.filter(s=>!q||s.name.includes(q)||String(s.num)===q.replace(/\D/g,"")||((teachers[s.hid]||{}).name||"").includes(q));
-  L.sort(sSort==="rate"?(a,b)=>(b.avg-a.avg)||(b.nr-a.nr):sSort==="prog"?(a,b)=>b.score-a.score:(a,b)=>a.name.localeCompare(b.name,"ar"));
+  L.sort(sSort==="rate"?(a,b)=>(b.avg-a.avg)||(b.nr-a.nr):sSort==="prog"?(a,b)=>(b.cv-a.cv)||a.name.localeCompare(b.name,"ar"):(a,b)=>a.name.localeCompare(b.name,"ar"));
   if(sSort!=="name")L.sort((a,b)=>(sSort==="rate"?(!a.nr)-(!b.nr):0));
-  $("#sCount").textContent=L.length+" طالب"+(sSort==="prog"?" · الترتيب: المرحلة ثم مجموع الآيات المسجّلة":"");
+  $("#sCount").textContent=L.length+" طالب"+(sSort==="prog"?" · الترتيب: كم بلغ في الحفظ (من الناس)":"");
   $("#sList").innerHTML=L.map(s=>{const on=sOpen===s.id,t=(teachers[s.hid]||{}).name||"؟";
     let h=`<li><button class="sh" data-sid="${esc(s.id)}"><span class="nm"><b>${esc(s.name)}<span class="num">رقم ${esc(s.num||"—")}</span></b><small>حلقة ${esc(t)} · ${esc(sProg(s))}</small></span><span class="rate${s.nr?"":" none"}">${s.nr?esc(GR[5-Math.round(s.avg)])+"<br>"+s.avg.toFixed(1):"بدون تقييم"}</span></button>`;
     if(on){const mv=(Array.isArray(s.moves)?s.moves:[]).map(m=>`${esc(m.at)}: من ${esc((teachers[m.from]||{}).name||"؟")} إلى ${esc((teachers[m.to]||{}).name||"؟")}`).join("<br>");
@@ -485,6 +534,7 @@ function renderDir(){
       h+=`<dl class="kv"><dt>الحلقة الحالية</dt><dd>${esc(t)}</dd><dt>المرحلة</dt><dd>${esc(sProg(s))}</dd>
         <dt>متوسط التقييم</dt><dd>${s.nr?esc(GR[5-Math.round(s.avg)])+" ("+s.avg.toFixed(2)+" من 5، "+s.nr+" تقييم)":"لا يوجد"}</dd>
         <dt>الحضور</dt><dd>${s.pres} حاضر${s.none?" (منها "+s.none+" بدون إنجاز)":""} · ${s.abs} غائب · ${s.exc} مستأذن</dd>
+        <dt>موضعه في الحفظ</dt><dd>${s.cv?"≈ "+s.cv+" آية ("+(s.cv/TOTAL*100).toFixed(1)+"% من القرآن)"+((s.last||{}).dir==="up"?" من البقرة":" من الناس"):"لم يُسجّل موضع بعد"}</dd>
         <dt>حفظ جديد مسجّل</dt><dd>${s.ayat} آية</dd>${mv?`<dt>التنقلات</dt><dd>${mv}</dd>`:""}</dl>
         <div class="more"><div class="lbl">السجل (${s.rs.length})</div>${s.rs.length?`<ul class="hist">${rs.map(e=>`<li><b>${esc(fmt(e.date,{weekday:"short",day:"numeric",month:"short",year:"numeric"}))}</b><small>حلقة ${esc((teachers[e.hid]||{}).name||"؟")} · ${esc(summary(e))}</small></li>`).join("")}</ul>${s.rs.length>10&&sFull!==s.id?`<button class="chip" data-full="${esc(s.id)}" style="width:100%;margin-top:8px">عرض السجل كاملاً</button>`:""}`:'<p class="note">لا توجد تسجيلات</p>'}</div>`}
     return h+"</li>"}).join("")||'<li style="border:0"><p class="note">لا يوجد طلاب</p></li>';
@@ -584,8 +634,8 @@ function setH(tid){
   watchDay();render();
 }
 function renderH(){
-  const ids=Object.keys(teachers).sort((a,b)=>(teachers[a].t||0)-(teachers[b].t||0));
-  $("#hRow").style.display=ids.length>1?"flex":"none";
+  const ids=Object.keys(teachers).filter(id=>!teachers[id].deleted||id===hid).sort((a,b)=>(teachers[a].t||0)-(teachers[b].t||0));
+  $("#hRow").style.display="flex";
   $("#hSel").innerHTML=ids.map(id=>`<option value="${esc(id)}"${id===hid?" selected":""}>حلقة ${esc(teachers[id].name)}${id===uid?" (حلقتي)":""}</option>`).join("");
 }
 $("#hSel").onchange=e=>setH(e.target.value);
@@ -607,7 +657,8 @@ if(C&&typeof C.use==="function"){
     let first=true;
     db.collection("teachers").onSnapshot(s=>{clearTimeout(tm);teachers={};s.docs.forEach(x=>teachers[x.id]=x.data());
       if(!teachers[uid]){$("#ovT").classList.add("show");loaded=true;$("#list").innerHTML='<p class="note">سجّل اسمك للبدء</p>';renderH();return}
-      if(first||!teachers[hid]){first=false;let pref=null;try{pref=localStorage.getItem("halaqa")}catch(e){}setH(teachers[pref]?pref:uid)}
+      if(hid&&teachers[hid]&&teachers[hid].deleted&&hid!==uid){setH(uid)}
+      if(first||!teachers[hid]){first=false;let pref=null;try{pref=localStorage.getItem("halaqa")}catch(e){}setH(teachers[pref]&&!teachers[pref].deleted?pref:uid)}
       renderH()},()=>{clearTimeout(tm);loaded=true;render()});
   }).catch(()=>{clearTimeout(tm);loaded=true;render()});
 }else{loaded=true;render()}

@@ -92,7 +92,12 @@ export async function handleApi(request, env, parts) {
 
       // الصلاحيات
       if (!isAdmin) {
-        if (top === "teachers") { if (p !== "teachers/" + u.tid) return J({ error: "forbidden" }, 403); }
+        if (top === "teachers") {
+          if (p !== "teachers/" + u.tid || m === "DELETE" || !old) return J({ error: "forbidden" }, 403);
+          const nm = String(next.name || "").trim().slice(0, 60);
+          if (!nm) return J({ error: "name" }, 400);
+          next = { ...old, name: nm };                                            // المعلم يغيّر اسمه فقط
+        }
         else if (top === "students") {
           if (m === "DELETE") return J({ error: "forbidden" }, 403);            // الطلاب لا يُحذفون، يُؤرشفون
           if (old && old.hid !== u.tid) return J({ error: "forbidden" }, 403);
@@ -145,6 +150,75 @@ export async function handleApi(request, env, parts) {
       s.hid = to; s.order = Date.now(); delete s.archived;
       await put("students/" + sid, s).run();
       return J({ ok: 1 });
+    }
+
+    // إدارة الحلقات (المشرف)
+    if (route.startsWith("halaqa/") && m === "POST") {
+      if (!isAdmin) return J({ error: "forbidden" }, 403);
+      const a = await body(request), tid = String(a.tid || "");
+      if (!SEG.test(tid)) return J({ error: "bad" }, 400);
+      const t = await getDoc("teachers/" + tid);
+      if (!t) return J({ error: "no_halaqa" }, 404);
+      const studentsOf = async id => (await db.prepare("SELECT path,data FROM docs WHERE parent='students' AND json_extract(data,'$.hid')=?").bind(id).all()).results
+        .map(r => ({ id: r.path.split("/").pop(), data: JSON.parse(r.data) }));
+      const moveAll = async (from, to) => {
+        const at = new Date().toISOString().slice(0, 10), st = [];
+        for (const s of await studentsOf(from)) {
+          const d = s.data; d.moves = [...(Array.isArray(d.moves) ? d.moves : []), { from, to, at, by: u.tid }];
+          d.hid = to; d.order = (d.order || 0) + Date.now(); st.push(put("students/" + s.id, d));
+        }
+        for (let i = 0; i < st.length; i += 40) await db.batch(st.slice(i, i + 40));
+        return st.length;
+      };
+      const sub = route.slice(7);
+
+      if (sub === "rename") {
+        const nm = String(a.name || "").trim().slice(0, 60);
+        if (!nm) return J({ error: "name" }, 400);
+        await put("teachers/" + tid, { ...t, name: nm }).run(); return J({ ok: 1 });
+      }
+      if (sub === "moveall") {
+        const to = String(a.to || "");
+        const tt = SEG.test(to) && to !== tid && await getDoc("teachers/" + to);
+        if (!tt || tt.deleted) return J({ error: "no_target" }, 400);
+        return J({ moved: await moveAll(tid, to) });
+      }
+      if (sub === "token") {                                                      // رمز دخول جديد (يلغي الرموز القديمة)
+        if (t.deleted) return J({ error: "deleted" }, 400);
+        if (tid === u.tid) return J({ error: "self" }, 400);
+        const wa = await db.prepare("SELECT MAX(admin) AS a FROM auth WHERE tid=?").bind(tid).first();
+        const token = rnd(24);
+        await db.batch([
+          db.prepare("DELETE FROM auth WHERE tid=?").bind(tid),
+          db.prepare("INSERT INTO auth(token_hash,tid,admin,created) VALUES(?,?,?,?)").bind(await sha(token), tid, wa && wa.a === 1 ? 1 : 0, Date.now()),
+        ]);
+        return J({ token });
+      }
+      if (sub === "delete") {                                                     // حذف ناعم: الاسم والسجلات تبقى للتاريخ
+        if (tid === u.tid) return J({ error: "self" }, 400);
+        const active = (await studentsOf(tid)).filter(s => !s.data.archived);
+        let moved = 0, archivedN = 0;
+        if (active.length) {
+          if (a.moveTo) {
+            const tt = SEG.test(String(a.moveTo)) && a.moveTo !== tid && await getDoc("teachers/" + a.moveTo);
+            if (!tt || tt.deleted) return J({ error: "no_target" }, 400);
+            moved = await moveAll(tid, a.moveTo);
+          } else if (a.archive === true) {
+            const st = active.map(s => put("students/" + s.id, { ...s.data, archived: true }));
+            for (let i = 0; i < st.length; i += 40) await db.batch(st.slice(i, i + 40));
+            archivedN = st.length;
+          } else return J({ error: "has_students", count: active.length }, 409);
+        }
+        await db.batch([
+          put("teachers/" + tid, { ...t, deleted: true, deletedAt: Date.now() }),
+          db.prepare("DELETE FROM auth WHERE tid=?").bind(tid),
+        ]);
+        return J({ ok: 1, moved, archived: archivedN });
+      }
+      if (sub === "restore") {
+        await put("teachers/" + tid, { ...t, deleted: false }).run(); return J({ ok: 1 });
+      }
+      return J({ error: "not_found" }, 404);
     }
 
     // ترحيل البيانات القديمة (مرة واحدة، المشرف فقط)
