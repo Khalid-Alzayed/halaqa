@@ -47,14 +47,20 @@ main{max-width:760px;margin:auto;padding:12px max(3vw,10px) 110px}
 .seg button[aria-pressed=true]{background:var(--card);color:var(--pri);box-shadow:0 1px 4px rgb(0 0 0/.12)}
 .row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:6px}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
-#hSel option{color:#13201b}
+#hSel{background:var(--card)!important;color:var(--ink)!important;border:1px solid rgb(255 255 255/.35)!important;border-radius:12px;font-weight:500}
+#hSel option{background:var(--card);color:var(--ink)}
 select,input,textarea{width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:0 10px;font-size:16px}
 input{text-align:center}
 .mini{font-size:11px;color:var(--mute);display:block;margin-top:2px;text-align:center}
 .jg{margin-bottom:10px}.jg .lbl{align-items:center}.jg .lbl button{min-height:32px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:none;font-size:12px;color:var(--pri)}
 .jz{display:flex;flex-wrap:wrap;gap:6px}.jz .chip{font-size:14px;padding:0 10px;min-height:42px}.jz .chip b{margin-inline-end:4px}
 .rw{display:grid;grid-template-columns:2.2em minmax(0,2fr) minmax(0,1fr);gap:6px;align-items:start;margin-bottom:6px}.rw>span{color:var(--mute);font-size:14px;line-height:46px}
-.num{font-size:12px;color:var(--mute);font-weight:400;margin-inline-start:6px}
+.num{display:inline-block;font-size:12px;font-weight:500;line-height:1.6;color:var(--pri);background:var(--soft);border-radius:8px;padding:0 8px;margin-inline-start:8px;vertical-align:middle;white-space:nowrap}
+.dir{list-style:none;margin:0;padding:0}.dir>li{border:1px solid var(--line);border-radius:14px;margin-bottom:8px;overflow:hidden;background:var(--card)}
+.dir .sh small{display:block;color:var(--mute);font-size:13px}
+.rate{flex:none;min-width:58px;text-align:center;border-radius:10px;padding:4px 8px;font-size:13px;font-weight:500;background:var(--soft);color:var(--pri)}.rate.none{color:var(--mute)}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:14px;margin:0;padding:0 14px 10px}.kv dt{color:var(--mute)}.kv dd{margin:0}
+.dir .more{padding:0 14px 14px}
 .note{width:100%;min-height:64px;padding:10px;line-height:1.6;text-align:start}
 .hist{list-style:none;padding:0;margin:0}.hist li{padding:10px 0;border-bottom:1px solid var(--line)}.hist b{font-weight:500}.hist small{display:block;color:var(--mute)}
 .mvrow{display:flex;gap:6px;width:100%}.mvrow select{flex:1}
@@ -64,7 +70,7 @@ input{text-align:center}
 .ghost{min-height:52px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:none;color:var(--bad)}
 .err{color:var(--bad);font-size:14px;margin:0}
 footer{position:fixed;inset:auto 0 0 0;z-index:5;background:var(--card);border-top:1px solid var(--line);padding:10px max(4vw,14px) calc(10px + env(safe-area-inset-bottom))}
-footer div{max-width:760px;margin:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+footer div{max-width:760px;margin:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 footer button{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:500}
 .empty{text-align:center;padding:48px 16px;color:var(--mute)}
 .empty b{display:block;color:var(--ink);font-size:20px;margin-bottom:6px}
@@ -99,11 +105,11 @@ td.n{text-align:center}
     <h1 id="dlabel">سجل الحلقة</h1>
     <button class="nav" dir="ltr" id="next" aria-label="اليوم التالي">‹</button>
   </div>
-  <div class="hrow" id="hRow" style="display:none;margin-top:8px"><select id="hSel" style="background:rgb(255 255 255/.14);color:inherit;border:0;min-height:40px"></select></div>
+  <div class="hrow" id="hRow" style="display:none;margin-top:8px"><select id="hSel" style="min-height:40px"></select></div>
   <div class="prog"><span id="pcount">0 / 0</span><div class="bar"><i id="pbar" style="width:0"></i></div><button class="nav" id="todayB" style="width:auto;height:32px;padding:0 10px;font-size:13px">اليوم</button></div>
 </header>
 <main id="list"><p class="note">جاري التحميل…</p></main>
-<footer><div><button id="manageB">الطلاب</button><button id="reportB">التقارير</button></div></footer>
+<footer><div><button id="manageB">الطلاب</button><button id="dirB">كل الطلاب</button><button id="reportB">التقارير</button></div></footer>
 
 <div class="ov" id="ovM"><div class="sheet">
   <h2>الطلاب <button class="x" data-close>✕</button></h2>
@@ -137,6 +143,13 @@ td.n{text-align:center}
 <div class="ov" id="ovH"><div class="sheet">
   <h2><span id="hTitle">سجل الطالب</span> <button class="x" data-close>✕</button></h2>
   <div id="hBody"><p class="note">…</p></div>
+</div></div>
+<div class="ov" id="ovS"><div class="sheet" style="max-height:94vh">
+  <h2>كل الطلاب <button class="x" data-close>✕</button></h2>
+  <input id="sQ" placeholder="بحث بالاسم أو الرقم أو الحلقة" style="text-align:start" autocomplete="off">
+  <div class="seg s3" id="sSort" style="margin:10px 0"><button data-k="name" aria-pressed="true">أبجدي</button><button data-k="rate" aria-pressed="false">التقييم</button><button data-k="prog" aria-pressed="false">التقدم</button></div>
+  <div class="lbl" id="sCount"></div>
+  <ul class="dir" id="sList"><li style="border:0"><p class="note">…</p></li></ul>
 </div></div>
 <div class="toast" id="toast"></div>
 
@@ -441,6 +454,46 @@ async function showHist(sid){
     $("#hBody").innerHTML=(mv?`<div class="lbl">التنقلات</div><ul class="hist">${mv}</ul><div class="lbl" style="margin-top:14px">التسجيلات</div>`:"")+(rs.length?`<ul class="hist">${rs.map(e=>`<li><b>${esc(fmt(e.date,{weekday:"long",day:"numeric",month:"long",year:"numeric"}))}</b> <small>حلقة ${esc((teachers[e.hid]||{}).name||"؟")} · ${esc(summary(e))}</small></li>`).join("")}</ul>`:'<p class="note">لا توجد تسجيلات بعد</p>');
   }catch(x){$("#hBody").innerHTML='<p class="err">تعذّر تحميل السجل</p>'}
 }
+/* all-students directory */
+let SD=[],sSort="name",sOpen=null,sFull=null;
+const STW={level:3,juz:2,hifz:1};
+function sProg(s){const L=s.last||{};
+  if(s.mode==="level")return "مراجعة مستوى"+(L.lvl?": "+LN[L.lvl]:"");
+  if(s.mode==="juz")return "مراجعة جزء"+(L.juz?": "+pn(L.juz):"");
+  return L.surah?"الحفظ: وصل إلى "+SN[L.surah-1]+" "+(L.to||""):"الحفظ: لم يُسجّل موضع بعد"}
+async function loadDir(){
+  $("#sList").innerHTML='<li style="border:0"><p class="note">جاري التحميل…</p></li>';
+  try{const [qs,qr]=await Promise.all([db.collection("students").get(),db.collection("recs").get()]);
+    const by={};qr.docs.forEach(x=>{const e=x.data();(by[e.sid]=by[e.sid]||[]).push(e)});
+    SD=qs.docs.map(x=>({id:x.id,...x.data()})).filter(s=>!s.archived).map(s=>{const rs=(by[s.id]||[]).sort((a,b)=>a.date<b.date?1:-1);
+      const gs=rs.map(e=>GV[e.grade]).filter(Boolean),avg=gs.length?gs.reduce((a,b)=>a+b,0)/gs.length:0;
+      let ayat=0,pres=0,abs=0,exc=0,none=0;rs.forEach(e=>{if(e.att==="حاضر"){pres++;if(!e.surah&&!e.rFrom&&!(e.juzs&&e.juzs.length))none++}if(e.att==="غائب")abs++;if(e.att==="مستأذن")exc++;
+        if(e.surah&&!AWAY.includes(e.att))ayat+=cnt(e.surah,e.from,e.surah2||e.surah,e.to)});
+      return {...s,rs,avg,nr:gs.length,ayat,pres,abs,exc,none,score:(STW[s.mode]||1)*1e6+ayat}});
+    renderDir()}catch(x){$("#sList").innerHTML='<li style="border:0"><p class="err">تعذّر تحميل البيانات</p></li>'}
+}
+function renderDir(){
+  const q=$("#sQ").value.trim();
+  let L=SD.filter(s=>!q||s.name.includes(q)||String(s.num)===q.replace(/\D/g,"")||((teachers[s.hid]||{}).name||"").includes(q));
+  L.sort(sSort==="rate"?(a,b)=>(b.avg-a.avg)||(b.nr-a.nr):sSort==="prog"?(a,b)=>b.score-a.score:(a,b)=>a.name.localeCompare(b.name,"ar"));
+  if(sSort!=="name")L.sort((a,b)=>(sSort==="rate"?(!a.nr)-(!b.nr):0));
+  $("#sCount").textContent=L.length+" طالب"+(sSort==="prog"?" · الترتيب: المرحلة ثم مجموع الآيات المسجّلة":"");
+  $("#sList").innerHTML=L.map(s=>{const on=sOpen===s.id,t=(teachers[s.hid]||{}).name||"؟";
+    let h=`<li><button class="sh" data-sid="${esc(s.id)}"><span class="nm"><b>${esc(s.name)}<span class="num">رقم ${esc(s.num||"—")}</span></b><small>حلقة ${esc(t)} · ${esc(sProg(s))}</small></span><span class="rate${s.nr?"":" none"}">${s.nr?esc(GR[5-Math.round(s.avg)])+"<br>"+s.avg.toFixed(1):"بدون تقييم"}</span></button>`;
+    if(on){const mv=(Array.isArray(s.moves)?s.moves:[]).map(m=>`${esc(m.at)}: من ${esc((teachers[m.from]||{}).name||"؟")} إلى ${esc((teachers[m.to]||{}).name||"؟")}`).join("<br>");
+      const rs=sFull===s.id?s.rs:s.rs.slice(0,10);
+      h+=`<dl class="kv"><dt>الحلقة الحالية</dt><dd>${esc(t)}</dd><dt>المرحلة</dt><dd>${esc(sProg(s))}</dd>
+        <dt>متوسط التقييم</dt><dd>${s.nr?esc(GR[5-Math.round(s.avg)])+" ("+s.avg.toFixed(2)+" من 5، "+s.nr+" تقييم)":"لا يوجد"}</dd>
+        <dt>الحضور</dt><dd>${s.pres} حاضر${s.none?" (منها "+s.none+" بدون إنجاز)":""} · ${s.abs} غائب · ${s.exc} مستأذن</dd>
+        <dt>حفظ جديد مسجّل</dt><dd>${s.ayat} آية</dd>${mv?`<dt>التنقلات</dt><dd>${mv}</dd>`:""}</dl>
+        <div class="more"><div class="lbl">السجل (${s.rs.length})</div>${s.rs.length?`<ul class="hist">${rs.map(e=>`<li><b>${esc(fmt(e.date,{weekday:"short",day:"numeric",month:"short",year:"numeric"}))}</b><small>حلقة ${esc((teachers[e.hid]||{}).name||"؟")} · ${esc(summary(e))}</small></li>`).join("")}</ul>${s.rs.length>10&&sFull!==s.id?`<button class="chip" data-full="${esc(s.id)}" style="width:100%;margin-top:8px">عرض السجل كاملاً</button>`:""}`:'<p class="note">لا توجد تسجيلات</p>'}</div>`}
+    return h+"</li>"}).join("")||'<li style="border:0"><p class="note">لا يوجد طلاب</p></li>';
+}
+$("#dirB").onclick=()=>{if(!db)return;$("#ovS").classList.add("show");loadDir()};
+$("#sQ").oninput=()=>renderDir();
+$("#sSort").onclick=e=>{const b=e.target.closest("button");if(!b)return;sSort=b.dataset.k;document.querySelectorAll("#sSort button").forEach(x=>x.setAttribute("aria-pressed",x===b));renderDir()};
+$("#sList").onclick=e=>{const f=e.target.closest("[data-full]");if(f){sFull=f.dataset.full;renderDir();return}
+  const b=e.target.closest("[data-sid]");if(!b)return;sOpen=sOpen===b.dataset.sid?null:b.dataset.sid;sFull=null;renderDir()};
 if(window.__LOCAL)$("#expBox").style.display="none";
 $("#expB").onclick=async()=>{
   if(!db||!dl){toast("التصدير غير متاح هنا");return}
