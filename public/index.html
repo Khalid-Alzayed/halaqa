@@ -456,7 +456,11 @@ async function showHist(sid){
 }
 /* all-students directory */
 let SD=[],sSort="name",sOpen=null,sFull=null;
-const STW={level:3,juz:2,hifz:1};
+const TOTAL=SA.reduce((a,b)=>a+b,0);
+/* how far into the Quran the student has memorized: from الناس backwards (default), or from البقرة forwards if their direction is "up" */
+function cov(s){const L=s.last||{};if(!L.surah||!L.to)return 0;
+  if(L.dir==="up")return SA.slice(0,L.surah-1).reduce((a,b)=>a+b,0)+Math.min(L.to,SA[L.surah-1]);
+  return SA.slice(L.surah).reduce((a,b)=>a+b,0)+Math.min(L.to,SA[L.surah-1])}
 function sProg(s){const L=s.last||{};
   if(s.mode==="level")return "مراجعة مستوى"+(L.lvl?": "+LN[L.lvl]:"");
   if(s.mode==="juz")return "مراجعة جزء"+(L.juz?": "+pn(L.juz):"");
@@ -469,15 +473,15 @@ async function loadDir(){
       const gs=rs.map(e=>GV[e.grade]).filter(Boolean),avg=gs.length?gs.reduce((a,b)=>a+b,0)/gs.length:0;
       let ayat=0,pres=0,abs=0,exc=0,none=0;rs.forEach(e=>{if(e.att==="حاضر"){pres++;if(!e.surah&&!e.rFrom&&!(e.juzs&&e.juzs.length))none++}if(e.att==="غائب")abs++;if(e.att==="مستأذن")exc++;
         if(e.surah&&!AWAY.includes(e.att))ayat+=cnt(e.surah,e.from,e.surah2||e.surah,e.to)});
-      return {...s,rs,avg,nr:gs.length,ayat,pres,abs,exc,none,score:(STW[s.mode]||1)*1e6+ayat}});
+      return {...s,rs,avg,nr:gs.length,ayat,pres,abs,exc,none,cv:cov(s)}});
     renderDir()}catch(x){$("#sList").innerHTML='<li style="border:0"><p class="err">تعذّر تحميل البيانات</p></li>'}
 }
 function renderDir(){
   const q=$("#sQ").value.trim();
   let L=SD.filter(s=>!q||s.name.includes(q)||String(s.num)===q.replace(/\D/g,"")||((teachers[s.hid]||{}).name||"").includes(q));
-  L.sort(sSort==="rate"?(a,b)=>(b.avg-a.avg)||(b.nr-a.nr):sSort==="prog"?(a,b)=>b.score-a.score:(a,b)=>a.name.localeCompare(b.name,"ar"));
+  L.sort(sSort==="rate"?(a,b)=>(b.avg-a.avg)||(b.nr-a.nr):sSort==="prog"?(a,b)=>(b.cv-a.cv)||a.name.localeCompare(b.name,"ar"):(a,b)=>a.name.localeCompare(b.name,"ar"));
   if(sSort!=="name")L.sort((a,b)=>(sSort==="rate"?(!a.nr)-(!b.nr):0));
-  $("#sCount").textContent=L.length+" طالب"+(sSort==="prog"?" · الترتيب: المرحلة ثم مجموع الآيات المسجّلة":"");
+  $("#sCount").textContent=L.length+" طالب"+(sSort==="prog"?" · الترتيب: كم بلغ في الحفظ (من الناس)":"");
   $("#sList").innerHTML=L.map(s=>{const on=sOpen===s.id,t=(teachers[s.hid]||{}).name||"؟";
     let h=`<li><button class="sh" data-sid="${esc(s.id)}"><span class="nm"><b>${esc(s.name)}<span class="num">رقم ${esc(s.num||"—")}</span></b><small>حلقة ${esc(t)} · ${esc(sProg(s))}</small></span><span class="rate${s.nr?"":" none"}">${s.nr?esc(GR[5-Math.round(s.avg)])+"<br>"+s.avg.toFixed(1):"بدون تقييم"}</span></button>`;
     if(on){const mv=(Array.isArray(s.moves)?s.moves:[]).map(m=>`${esc(m.at)}: من ${esc((teachers[m.from]||{}).name||"؟")} إلى ${esc((teachers[m.to]||{}).name||"؟")}`).join("<br>");
@@ -485,6 +489,7 @@ function renderDir(){
       h+=`<dl class="kv"><dt>الحلقة الحالية</dt><dd>${esc(t)}</dd><dt>المرحلة</dt><dd>${esc(sProg(s))}</dd>
         <dt>متوسط التقييم</dt><dd>${s.nr?esc(GR[5-Math.round(s.avg)])+" ("+s.avg.toFixed(2)+" من 5، "+s.nr+" تقييم)":"لا يوجد"}</dd>
         <dt>الحضور</dt><dd>${s.pres} حاضر${s.none?" (منها "+s.none+" بدون إنجاز)":""} · ${s.abs} غائب · ${s.exc} مستأذن</dd>
+        <dt>موضعه في الحفظ</dt><dd>${s.cv?"≈ "+s.cv+" آية ("+(s.cv/TOTAL*100).toFixed(1)+"% من القرآن)"+((s.last||{}).dir==="up"?" من البقرة":" من الناس"):"لم يُسجّل موضع بعد"}</dd>
         <dt>حفظ جديد مسجّل</dt><dd>${s.ayat} آية</dd>${mv?`<dt>التنقلات</dt><dd>${mv}</dd>`:""}</dl>
         <div class="more"><div class="lbl">السجل (${s.rs.length})</div>${s.rs.length?`<ul class="hist">${rs.map(e=>`<li><b>${esc(fmt(e.date,{weekday:"short",day:"numeric",month:"short",year:"numeric"}))}</b><small>حلقة ${esc((teachers[e.hid]||{}).name||"؟")} · ${esc(summary(e))}</small></li>`).join("")}</ul>${s.rs.length>10&&sFull!==s.id?`<button class="chip" data-full="${esc(s.id)}" style="width:100%;margin-top:8px">عرض السجل كاملاً</button>`:""}`:'<p class="note">لا توجد تسجيلات</p>'}</div>`}
     return h+"</li>"}).join("")||'<li style="border:0"><p class="note">لا يوجد طلاب</p></li>';
