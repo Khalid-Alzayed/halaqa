@@ -301,7 +301,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function mkDraft(s){
   const e=day[s.id];if(e)return fixR({...e,gNew:e.gNew||(e.surah&&!e.gRev?e.grade:"")||"",gRev:e.gRev||(!e.surah&&!e.gNew?e.grade:"")||"",didNew:e.mode==="hifz"&&!!e.surah,didRev:!!e.rFrom||!!(e.juzs&&e.juzs.length),note:e.note||"",rtype:e.rtype||"sard",juzs:e.juzs||[],surah:e.surah||(s.last||{}).surah||114,surah2:e.surah2||e.surah||(s.last||{}).surah||114,from:e.from||1,to:e.to||1,rFrom:e.rFrom||114,rTo:e.rTo||114,juz:e.juz||30,lvl:e.lvl||(s.last||{}).lvl||1});
   const L=s.last||{};let sur=L.surah||114,from=(L.to||0)+1;
-  if(L.surah&&from>SA[sur-1]){sur=clamp(L.dir==="up"?sur+1:sur-1,1,114);from=1}
+  if(L.surah&&from>SA[sur-1]){sur=clamp(sDir(s)==="up"?sur+1:sur-1,1,114);from=1}
   const size=L.size||5;
   return fixR({mode:s.mode||"hifz",att:"حاضر",surah:sur,surah2:sur,from,to:clamp(from+size-1,from,SA[sur-1]),rFrom:L.rFrom||sur,rTo:L.rTo||sur,juz:L.juz||30,gNew:"",gRev:"",didNew:true,didRev:false,note:"",rtype:L.rtype||"sard",juzs:[],lvl:L.lvl||1});
 }
@@ -388,7 +388,7 @@ async function save(){
   try{
     await db.doc(RP(s.id,date)).set(e);
     if(!away&&(dn||dr)){const L={...(s.last||{})};
-      if(dn){if(d.surah2!==d.surah)L.dir=d.surah2<d.surah?"down":"up";else if(L.surah&&L.surah!==d.surah)L.dir=d.surah<L.surah?"down":"up";Object.assign(L,{surah:d.surah2,to:d.to,size:d.surah===d.surah2?d.to-d.from+1:(L.size||5)})}
+      if(dn){delete L.dir;Object.assign(L,{surah:d.surah2,to:d.to,size:d.surah===d.surah2?d.to-d.from+1:(L.size||5)})}
       if(dr){if(d.mode!=="hifz")L.rtype=d.rtype;if(e.lvl)L.lvl=e.lvl;if(d.mode!=="hifz"&&d.rtype==="test");else{if(d.mode==="juz")L.juz=d.juz;Object.assign(L,{rFrom:d.rFrom,rTo:d.rTo})}}
       await db.doc(SP(s.id)).update({mode:d.mode,last:L,hid});}
     else if(s.mode!==d.mode)await db.doc(SP(s.id)).update({mode:d.mode,hid});
@@ -438,9 +438,9 @@ $("#prev").onclick=()=>go(-1);$("#next").onclick=()=>go(1);$("#todayB").onclick=
 let editId=null,moveId=null;
 function renderM(){
   const others=Object.keys(teachers).filter(t=>t!==hid);
-  $("#slist").innerHTML=students.map(s=>editId===s.id?`<li><input id="rn" value="${esc(s.name)}" style="text-align:start;flex:1"><button data-ren="${esc(s.id)}">حفظ</button><button data-cancel="1">إلغاء</button></li>`
+  $("#slist").innerHTML=students.map(s=>editId===s.id?`<li style="flex-wrap:wrap"><input id="rn" value="${esc(s.name)}" style="text-align:start;flex:1"><div class="mvrow"><select id="rdir"><option value="down"${sDir(s)==="down"?" selected":""}>يحفظ من الناس</option><option value="up"${sDir(s)==="up"?" selected":""}>يحفظ من البقرة</option></select><button data-ren="${esc(s.id)}">حفظ</button><button data-cancel="1">إلغاء</button></div></li>`
     :moveId===s.id?`<li style="flex-wrap:wrap"><span>${esc(s.name)} — نقل إلى:</span><div class="mvrow"><select id="mvTo">${others.map(t=>`<option value="${esc(t)}">حلقة ${esc(teachers[t].name)}</option>`).join("")}</select><button data-mvgo="${esc(s.id)}">نقل</button><button data-cancel="1">إلغاء</button></div></li>`
-    :`<li><span>${esc(s.name)}${s.num?`<span class="num">رقم ${esc(s.num)}</span>`:""}</span><button data-edit="${esc(s.id)}">تعديل</button>${others.length?`<button data-move="${esc(s.id)}">نقل</button>`:""}<button data-mv="-1" data-id="${esc(s.id)}" aria-label="أعلى">▲</button><button data-mv="1" data-id="${esc(s.id)}" aria-label="أسفل">▼</button><button class="del" data-del="${esc(s.id)}">${confirmDel==="m"+s.id?"تأكيد":"أرشفة"}</button></li>`).join("")
+    :`<li><span>${esc(s.name)}${s.num?`<span class="num">رقم ${esc(s.num)}</span>`:""}${sDir(s)==="up"?'<small style="display:block;color:var(--mute)">يحفظ من البقرة</small>':""}</span><button data-edit="${esc(s.id)}">تعديل</button>${others.length?`<button data-move="${esc(s.id)}">نقل</button>`:""}<button data-mv="-1" data-id="${esc(s.id)}" aria-label="أعلى">▲</button><button data-mv="1" data-id="${esc(s.id)}" aria-label="أسفل">▼</button><button class="del" data-del="${esc(s.id)}">${confirmDel==="m"+s.id?"تأكيد":"أرشفة"}</button></li>`).join("")
     +(archived.length?`<li style="border:0;padding-top:16px"><span class="lbl" style="margin:0">طلاب مؤرشفون (بياناتهم محفوظة)</span></li>`+archived.map(s=>`<li><span style="color:var(--mute)">${esc(s.name)}${s.num?`<span class="num">رقم ${esc(s.num)}</span>`:""}</span><button data-hist="${esc(s.id)}">السجل</button><button data-unarc="${esc(s.id)}">استرجاع</button></li>`).join(""):"");
 }
 $("#manageB").onclick=()=>{if(!canW){toast("هذه ليست حلقتك — عرض فقط");return}confirmDel=null;editId=null;moveId=null;renderM();$("#ovM").classList.add("show")};
@@ -456,8 +456,8 @@ $("#slist").addEventListener("click",async ev=>{const b=ev.target.closest("butto
   if(b.dataset.edit){editId=b.dataset.edit;moveId=null;confirmDel=null;renderM();const i=$("#rn");i.focus();i.select();return}
   if(b.dataset.cancel){editId=null;moveId=null;renderM();return}
   if(b.dataset.ren){const n=$("#rn").value.trim();if(!n)return;const id=b.dataset.ren;
-    try{await db.doc(SP(id)).update({name:n,hid});
-      editId=null;toast("تم تعديل الاسم")}catch(x){toast("تعذّر التعديل")}renderM();return}
+    try{await db.doc(SP(id)).update({name:n,hid,dir:$("#rdir").value});
+      editId=null;toast("تم الحفظ")}catch(x){toast("تعذّر التعديل")}renderM();return}
   if(b.dataset.del){const id=b.dataset.del;if(confirmDel!=="m"+id){confirmDel="m"+id;renderM();return}confirmDel=null;await db.doc(SP(id)).update({archived:true,hid}).then(()=>toast("أُرشف الطالب، وسجله محفوظ")).catch(()=>toast("تعذّرت الأرشفة"));return}
   const i=students.findIndex(s=>s.id===b.dataset.id),j=i+ +b.dataset.mv;if(j<0||j>=students.length)return;
   const a=students[i],c=students[j];await db.doc(SP(a.id)).update({order:c.order,hid});await db.doc(SP(c.id)).update({order:a.order,hid});
@@ -517,9 +517,16 @@ async function openAdmKeep(){const keep=aSt;await openAdm();aSt=keep;renderAdm()
 let SD=[],sSort="name",sOpen=null,sFull=null;
 const TOTAL=SA.reduce((a,b)=>a+b,0);
 /* how far into the Quran the student has memorized: from الناس backwards (default), or from البقرة forwards if their direction is "up" */
-function cov(s){const L=s.last||{};if(!L.surah||!L.to)return 0;
-  if(L.dir==="up")return SA.slice(0,L.surah-1).reduce((a,b)=>a+b,0)+Math.min(L.to,SA[L.surah-1]);
-  return SA.slice(L.surah).reduce((a,b)=>a+b,0)+Math.min(L.to,SA[L.surah-1])}
+/* direction is set per student (s.dir), default: from الناس. Position = furthest surah reached in any record */
+const sDir=s=>s.dir==="up"?"up":"down";
+function cov(s,rs){const up=sDir(s)==="up",mx={};
+  const add=(su,ay)=>{if(su>=1&&su<=114)mx[su]=Math.max(mx[su]||0,Math.min(ay,SA[su-1]))};
+  (rs||[]).forEach(e=>{if(!e.surah||AWAY.includes(e.att))return;const a=e.surah,b=e.surah2||e.surah;
+    if(a===b)add(a,e.to);else{add(a,SA[a-1]);add(b,e.to);for(let i=Math.min(a,b)+1;i<Math.max(a,b);i++)add(i,SA[i-1])}});
+  const L=s.last||{};if(L.surah&&L.to)add(L.surah,L.to);
+  const ks=Object.keys(mx).map(Number);if(!ks.length)return 0;
+  const t=up?Math.max(...ks):Math.min(...ks);
+  return (up?SA.slice(0,t-1):SA.slice(t)).reduce((a,b)=>a+b,0)+mx[t]}
 function sProg(s){const L=s.last||{};
   if(s.mode==="level")return "مراجعة مستوى"+(L.lvl?": "+LN[L.lvl]:"");
   if(s.mode==="juz")return "مراجعة جزء"+(L.juz?": "+pn(L.juz):"");
@@ -532,7 +539,7 @@ async function loadDir(){
       const gs=rs.flatMap(gvAll),avg=mean(gs),gn=rs.map(gvNew).filter(Boolean),gr=rs.map(gvRev).filter(Boolean);
       let ayat=0,pres=0,abs=0,exc=0,none=0;rs.forEach(e=>{if(e.att==="حاضر"){pres++;if(!e.surah&&!e.rFrom&&!(e.juzs&&e.juzs.length))none++}if(e.att==="غائب")abs++;if(e.att==="مستأذن")exc++;
         if(e.surah&&!AWAY.includes(e.att))ayat+=cnt(e.surah,e.from,e.surah2||e.surah,e.to)});
-      return {...s,rs,avg,nr:gs.length,gs,gn,gr,ayat,pres,abs,exc,none,cv:cov(s)}});
+      return {...s,rs,avg,nr:gs.length,gs,gn,gr,ayat,pres,abs,exc,none,cv:cov(s,rs)}});
     renderDir()}catch(x){$("#sList").innerHTML='<li style="border:0"><p class="err">تعذّر تحميل البيانات</p></li>'}
 }
 function dirList(){const q=$("#sQ").value.trim();
@@ -551,7 +558,7 @@ function renderDir(){
         <dt>تقييم الحفظ</dt><dd>${s.gn.length?esc(GR[5-Math.round(mean(s.gn))])+" ("+mean(s.gn).toFixed(2)+"، "+s.gn.length+")":"—"}</dd>
         <dt>تقييم المراجعة</dt><dd>${s.gr.length?esc(GR[5-Math.round(mean(s.gr))])+" ("+mean(s.gr).toFixed(2)+"، "+s.gr.length+")":"—"}</dd>
         <dt>الحضور</dt><dd>${s.pres} حاضر${s.none?" (منها "+s.none+" بدون إنجاز)":""} · ${s.abs} غائب · ${s.exc} مستأذن</dd>
-        <dt>موضعه في الحفظ</dt><dd>${s.cv?"≈ "+s.cv+" آية ("+(s.cv/TOTAL*100).toFixed(1)+"% من القرآن)"+((s.last||{}).dir==="up"?" من البقرة":" من الناس"):"لم يُسجّل موضع بعد"}</dd>
+        <dt>موضعه في الحفظ</dt><dd>${s.cv?"≈ "+s.cv+" آية ("+(s.cv/TOTAL*100).toFixed(1)+"% من القرآن)"+(sDir(s)==="up"?" من البقرة":" من الناس"):"لم يُسجّل موضع بعد"}</dd>
         <dt>حفظ جديد مسجّل</dt><dd>${s.ayat} آية</dd>${mv?`<dt>التنقلات</dt><dd>${mv}</dd>`:""}</dl>
         <div class="more"><button class="chip" data-xls="${esc(s.id)}" style="width:100%;margin-bottom:10px">تقرير Excel شامل لهذا الطالب</button><div class="lbl">السجل (${s.rs.length})</div>${s.rs.length?`<ul class="hist">${rs.map(e=>`<li><b>${esc(fmt(e.date,{weekday:"short",day:"numeric",month:"short",year:"numeric"}))}</b><small>حلقة ${esc((teachers[e.hid]||{}).name||"؟")} · ${esc(summary(e))}</small></li>`).join("")}</ul>${s.rs.length>10&&sFull!==s.id?`<button class="chip" data-full="${esc(s.id)}" style="width:100%;margin-top:8px">عرض السجل كاملاً</button>`:""}`:'<p class="note">لا توجد تسجيلات</p>'}</div>`}
     return h+"</li>"}).join("")||'<li style="border:0"><p class="note">لا يوجد طلاب</p></li>';
