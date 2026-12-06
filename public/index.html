@@ -54,6 +54,10 @@ input{text-align:center}
 .jg{margin-bottom:10px}.jg .lbl{align-items:center}.jg .lbl button{min-height:32px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:none;font-size:12px;color:var(--pri)}
 .jz{display:flex;flex-wrap:wrap;gap:6px}.jz .chip{font-size:14px;padding:0 10px;min-height:42px}.jz .chip b{margin-inline-end:4px}
 .rw{display:grid;grid-template-columns:2.2em minmax(0,2fr) minmax(0,1fr);gap:6px;align-items:start;margin-bottom:6px}.rw>span{color:var(--mute);font-size:14px;line-height:46px}
+.num{font-size:12px;color:var(--mute);font-weight:400;margin-inline-start:6px}
+.note{width:100%;min-height:64px;padding:10px;line-height:1.6;text-align:start}
+.hist{list-style:none;padding:0;margin:0}.hist li{padding:10px 0;border-bottom:1px solid var(--line)}.hist b{font-weight:500}.hist small{display:block;color:var(--mute)}
+.mvrow{display:flex;gap:6px;width:100%}.mvrow select{flex:1}
 .go{min-height:52px;border:0;border-radius:14px;background:var(--pri);color:var(--priInk);font-size:17px;font-weight:700}
 .go:disabled{opacity:.5}
 .acts{display:flex;gap:8px}.acts .go{flex:1}
@@ -130,6 +134,10 @@ td.n{text-align:center}
   <button class="go" id="tSave" style="width:100%;margin-top:10px">تسجيل</button>
   <p class="err" id="tErr"></p>
 </div></div>
+<div class="ov" id="ovH"><div class="sheet">
+  <h2><span id="hTitle">سجل الطالب</span> <button class="x" data-close>✕</button></h2>
+  <div id="hBody"><p class="note">…</p></div>
+</div></div>
 <div class="toast" id="toast"></div>
 
 <script>/* نسخة Cloudflare: البيانات في D1 عبر /api */
@@ -159,7 +167,7 @@ function doc(p){
     onSnapshot:(n,e)=>watch(async()=>{const s=await get();return[s._raw,s]},n,e),
     collection:c=>coll(p+"/"+c)}}
 function coll(p,fs=[]){
-  const run=async()=>{let q="coll?p="+enc(p);for(const[f,op,v]of fs){if(f!=="date")continue;if(op===">="||op===">")q+="&gte="+enc(v);if(op==="<="||op==="<")q+="&lte="+enc(v)}
+  const run=async()=>{let q="coll?p="+enc(p);for(const[f,op,v]of fs){if(f==="date"){if(op===">="||op===">"||op==="==")q+="&gte="+enc(v);if(op==="<="||op==="<"||op==="==")q+="&lte="+enc(v)}else if(op==="==")q+="&eq="+enc(f+":"+v)}
     const r=await api(q);const docs=r.docs.map(d=>({id:d.id,exists:true,data:()=>d.data,metadata:meta}));
     return{docs,size:docs.length,empty:!docs.length,docChanges:()=>[],metadata:meta,_raw:JSON.stringify(r)}};
   return{path:p,where:(f,op,v)=>coll(p,[...fs,[f,op,v]]),orderBy:()=>coll(p,fs),limit:()=>coll(p,fs),get:run,
@@ -170,6 +178,7 @@ const db={doc,collection:p=>coll(p)};
 let me=null,ready;
 const user={id:async()=>(await ready).tid,isOwner:async()=>(await ready).admin,canEdit:async()=>true,can:async()=>true};
 const downloads={save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(b);const a=document.createElement("a");a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return{status:"saved"}}};
+window.__api=(path,b)=>api(path,{method:"POST",body:JSON.stringify(b||{})}).then(x=>{setTimeout(fire,0);return x});
 window.claude={use:async n=>{if(n==="downloads")return downloads;await ready;return n==="db"?db:n==="user"?user:null}};
 const $=s=>document.querySelector(s);
 ready=new Promise(res=>{
@@ -251,7 +260,8 @@ const CLS=[0,2,3];/* الأحد، الثلاثاء، الأربعاء */
 const isCls=s=>CLS.includes(new Date(s+"T12:00").getDay());
 const snap=(s,dir)=>{while(!isCls(s))s=addD(s,dir);return s};
 let base="",hid=null,uid=null,owner=false,teachers={},unSt=null,canW=true;
-const SP=id=>base+"studs/"+id,DP=d=>base+"days/"+d;
+const SP=id=>"students/"+id,RP=(sid,d)=>"recs/"+sid+"_"+d;
+let archived=[];
 let db=null,dl=null,students=[],day={},date=snap(ymd(new Date()),-1),open=null,draft=null,unDay=null,err="",busy=false,wk=weekStart(date),confirmDel=null,loaded=false;
 
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),1800)}
@@ -269,13 +279,14 @@ const rng=e=>{const b=e.surah2||e.surah;return b===e.surah?`${SN[e.surah-1]} ${e
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 function mkDraft(s){
-  const e=day[s.id];if(e)return fixR({grade:"",...e,didNew:e.mode==="hifz"&&!!e.surah,didRev:!!e.rFrom||!!(e.juzs&&e.juzs.length),rtype:e.rtype||"sard",juzs:e.juzs||[],surah:e.surah||(s.last||{}).surah||114,surah2:e.surah2||e.surah||(s.last||{}).surah||114,from:e.from||1,to:e.to||1,rFrom:e.rFrom||114,rTo:e.rTo||114,juz:e.juz||30,lvl:e.lvl||(s.last||{}).lvl||1});
+  const e=day[s.id];if(e)return fixR({grade:"",...e,didNew:e.mode==="hifz"&&!!e.surah,didRev:!!e.rFrom||!!(e.juzs&&e.juzs.length),note:e.note||"",rtype:e.rtype||"sard",juzs:e.juzs||[],surah:e.surah||(s.last||{}).surah||114,surah2:e.surah2||e.surah||(s.last||{}).surah||114,from:e.from||1,to:e.to||1,rFrom:e.rFrom||114,rTo:e.rTo||114,juz:e.juz||30,lvl:e.lvl||(s.last||{}).lvl||1});
   const L=s.last||{};let sur=L.surah||114,from=(L.to||0)+1;
   if(L.surah&&from>SA[sur-1]){sur=clamp(L.dir==="up"?sur+1:sur-1,1,114);from=1}
   const size=L.size||5;
-  return fixR({mode:s.mode||"hifz",att:"حاضر",surah:sur,surah2:sur,from,to:clamp(from+size-1,from,SA[sur-1]),rFrom:L.rFrom||sur,rTo:L.rTo||sur,juz:L.juz||30,grade:"",didNew:true,didRev:false,rtype:L.rtype||"sard",juzs:[],lvl:L.lvl||1});
+  return fixR({mode:s.mode||"hifz",att:"حاضر",surah:sur,surah2:sur,from,to:clamp(from+size-1,from,SA[sur-1]),rFrom:L.rFrom||sur,rTo:L.rTo||sur,juz:L.juz||30,grade:"",didNew:true,didRev:false,note:"",rtype:L.rtype||"sard",juzs:[],lvl:L.lvl||1});
 }
-function summary(e){
+function summary(e){const t=summary0(e);return e.note?t+" · ملاحظة: "+e.note:t}
+function summary0(e){
   if(AWAY.includes(e.att))return e.att;
   if(!e.surah&&!e.rFrom&&!(e.juzs&&e.juzs.length))return "حضر بدون إنجاز";
   if(e.rtype==="test")return "اختبار تجريبي: "+e.juzs.map(pn).join("، ")+(e.grade?" · "+e.grade:"");
@@ -308,6 +319,7 @@ function form(s){
       h+=`<div><div class="lbl">المراجعة</div><div class="row2"><label><select data-f="rFrom">${surOpts(d.rFrom,a,b)}</select><span class="mini">من سورة</span></label><label><select data-f="rTo">${surOpts(d.rTo,a,b)}</select><span class="mini">إلى سورة</span></label></div></div>`;}
     if((d.mode==="hifz"&&d.didNew)||d.didRev)h+=`<div><div class="lbl">التقييم</div><div class="chips">${GR.map(g=>`<button class="chip" data-act="grade" data-v="${g}" aria-pressed="${d.grade===g}">${g}</button>`).join("")}</div></div>`;
   }
+  h+=`<div><div class="lbl"><span>ملاحظات</span><button class="chip" data-act="hist" style="min-height:32px;font-size:13px">سجل الطالب كاملاً</button></div><textarea class="note" data-note="1" placeholder="ملاحظة على إنجاز اليوم (اختياري)">${esc(d.note||"")}</textarea></div>`;
   if(err)h+=`<p class="err">${esc(err)}</p>`;
   h+=`<div class="acts">${day[s.id]?`<button class="ghost" data-act="clear">${confirmDel===s.id?"تأكيد الحذف":"حذف تسجيل اليوم"}</button>`:""}<button class="go" data-act="save"${busy?" disabled":""}>حفظ ← التالي</button></div>`;
   return `<div class="body">${h}</div>`;
@@ -321,7 +333,7 @@ function render(){
   if(!db){$("#list").innerHTML=`<div class="empty"><b>الحفظ غير متاح هنا</b>افتح الصفحة من رابطها على claude.ai وأنت مسجل الدخول.</div>`;return}
   if(!students.length){$("#list").innerHTML=`<div class="empty"><b>ابدأ بإضافة الطلاب</b>اضغط «الطلاب» تحت وألصق الأسماء، اسم في كل سطر.</div>`;return}
   $("#list").innerHTML=students.map((s,i)=>{const e=day[s.id],on=open===s.id,away=e&&AWAY.includes(e.att);
-    return `<section class="st${on?" on":""}${e?" done":""}${away?" abs":""}" id="s-${esc(s.id)}"><button class="sh" data-act="open" data-id="${esc(s.id)}"><span class="dot">${e?(away?"✕":"✓"):i+1}</span><span class="nm"><b>${esc(s.name)}</b><small>${e?esc(summary(e)):"لم يُسجّل"}</small></span><span class="tag">${({hifz:"حفظ",juz:"جزء",level:"مستوى"})[on?draft.mode:s.mode]||"حفظ"}</span></button>${on?form(s):""}</section>`}).join("")
+    return `<section class="st${on?" on":""}${e?" done":""}${away?" abs":""}" id="s-${esc(s.id)}"><button class="sh" data-act="open" data-id="${esc(s.id)}"><span class="dot">${e?(away?"✕":"✓"):i+1}</span><span class="nm"><b>${esc(s.name)}${s.num?`<span class="num">رقم ${esc(s.num)}</span>`:""}</b><small>${e?esc(summary(e)):"لم يُسجّل"}</small></span><span class="tag">${({hifz:"حفظ",juz:"جزء",level:"مستوى"})[on?draft.mode:s.mode]||"حفظ"}</span></button>${on?form(s):""}</section>`}).join("")
     +(n&&canW?`<button class="ghost" id="clrAll" style="width:100%;margin-top:8px">${confirmDel==="all"?"تأكيد حذف كل تسجيلات هذا اليوم ("+n+")":"حذف كل تسجيلات هذا اليوم"}</button>`:"");
 }
 function openS(id,scroll){open=id;err="";confirmDel=null;draft=id?mkDraft(stu(id)):null;render();
@@ -337,16 +349,17 @@ async function save(){
     if(dr&&d.mode!=="hifz"&&d.rtype==="test"&&!tj(d).length){err=d.mode==="level"?"اختر المستوى":"اختر جزء واحد على الأقل";render();return}
     if((dn||dr)&&!d.grade){err="اختر التقييم";render();return}
   }
-  const e={name:s.name,mode:d.mode,att:d.att,t:Date.now()};
+  const e={name:s.name,mode:d.mode,att:d.att,t:Date.now(),sid:s.id,date,hid};
+  if(d.note&&d.note.trim())e.note=d.note.trim().slice(0,1000);
   if(!away){if(dn)Object.assign(e,{surah:d.surah,from:d.from,surah2:d.surah2,to:d.to});if(dr){if(d.mode!=="hifz"&&d.rtype==="test"){Object.assign(e,{rtype:"test",juzs:[...tj(d)].sort((a,b)=>a-b)});if(d.mode==="level")e.lvl=e.juzs[0]-100}else{if(d.mode==="juz")e.juz=d.juz;if(d.mode==="level")e.lvl=d.lvl;Object.assign(e,{rFrom:d.rFrom,rTo:d.rTo})}}if(dn||dr)e.grade=d.grade}
   busy=true;render();
   try{
-    await db.doc(DP(date)).set({date,entries:{...day,[s.id]:e}});
+    await db.doc(RP(s.id,date)).set(e);
     if(!away&&(dn||dr)){const L={...(s.last||{})};
       if(dn){if(d.surah2!==d.surah)L.dir=d.surah2<d.surah?"down":"up";else if(L.surah&&L.surah!==d.surah)L.dir=d.surah<L.surah?"down":"up";Object.assign(L,{surah:d.surah2,to:d.to,size:d.surah===d.surah2?d.to-d.from+1:(L.size||5)})}
       if(dr){if(d.mode!=="hifz")L.rtype=d.rtype;if(e.lvl)L.lvl=e.lvl;if(d.mode!=="hifz"&&d.rtype==="test");else{if(d.mode==="juz")L.juz=d.juz;Object.assign(L,{rFrom:d.rFrom,rTo:d.rTo})}}
-      await db.doc(SP(s.id)).update({mode:d.mode,last:L});}
-    else if(s.mode!==d.mode)await db.doc(SP(s.id)).update({mode:d.mode});
+      await db.doc(SP(s.id)).update({mode:d.mode,last:L,hid});}
+    else if(s.mode!==d.mode)await db.doc(SP(s.id)).update({mode:d.mode,hid});
     day={...day,[s.id]:e};busy=false;toast("تم حفظ "+s.name);
     const i=students.indexOf(s),nx=[...students.slice(i+1),...students.slice(0,i)].find(x=>!day[x.id]);
     openS(nx?nx.id:null,true);
@@ -355,12 +368,12 @@ async function save(){
 async function clearE(){
   if(confirmDel!==open){confirmDel=open;render();return}
   const nd={...day};delete nd[open];
-  try{await db.doc(DP(date)).set({date,entries:nd});day=nd;openS(open)}catch(x){err="تعذّر الحذف";render()}
+  try{await db.doc(RP(open,date)).delete();day=nd;openS(open)}catch(x){err="تعذّر الحذف";render()}
 }
 
 $("#list").addEventListener("click",async ev=>{
   if(ev.target.id==="clrAll"){if(confirmDel!=="all"){confirmDel="all";render();return}
-    try{await db.doc(DP(date)).delete();day={};confirmDel=null;open=null;draft=null;render();toast("تم حذف تسجيلات اليوم")}catch(x){toast("تعذّر الحذف")}return}
+    try{for(const sid of Object.keys(day))await db.doc(RP(sid,date)).delete();day={};confirmDel=null;open=null;draft=null;render();toast("تم حذف تسجيلات اليوم")}catch(x){toast("تعذّر الحذف")}return}
   const b=ev.target.closest("[data-act]");if(!b)return;const a=b.dataset.act,v=b.dataset.v;
   if(a==="open"){if(!canW){toast("هذه ليست حلقتك — عرض فقط");return}openS(open===b.dataset.id?null:b.dataset.id);return}
   if(a==="mode"){draft.mode=v;fixR(draft);err="";render();return}
@@ -369,9 +382,10 @@ $("#list").addEventListener("click",async ev=>{
   if(a==="jg"){const ids=(v==="7"?LT:LV(+v)).map(p=>p[0]),all=ids.every(j=>draft.juzs.includes(j));draft.juzs=all?draft.juzs.filter(j=>!ids.includes(j)):[...new Set([...draft.juzs,...ids])];err="";render();return}
   if(a==="jz"){const j=+v;draft.juzs=draft.juzs.includes(j)?draft.juzs.filter(x=>x!==j):[...draft.juzs,j];err="";render();return}
   if(a==="yn"){draft[b.dataset.k]=v==="1";err="";render();return}
+  if(a==="hist"){showHist(open);return}
   if(a==="save")save();if(a==="clear")clearE();
 });
-$("#list").addEventListener("input",ev=>{const f=ev.target.dataset.f;if(!f||!draft)return;const v=parseInt(ev.target.value,10);
+$("#list").addEventListener("input",ev=>{if(ev.target.dataset.note&&draft){draft.note=ev.target.value;return}const f=ev.target.dataset.f;if(!f||!draft)return;const v=parseInt(ev.target.value,10);
   if(f==="surah"){const same=draft.surah===draft.surah2,sz=same?draft.to-draft.from+1:5;draft.surah=v;draft.from=1;if(same){draft.surah2=v;draft.to=Math.min(SA[v-1],Math.max(1,sz))}render();return}
   if(f==="juz"||f==="lvl"){draft[f]=v;draft.rFrom=0;fixR(Object.assign(draft,{rTo:0}));render();return}
   if(f==="surah2"){draft.surah2=v;draft.to=v===draft.surah?Math.max(draft.from,Math.min(draft.to,SA[v-1])):SA[v-1];render();return}
@@ -382,38 +396,57 @@ $("#list").addEventListener("input",ev=>{const f=ev.target.dataset.f;if(!f||!dra
 
 function watchDay(){
   if(unDay)unDay();if(!db)return;day={};render();
-  unDay=db.doc(DP(date)).onSnapshot(s=>{day=(s.exists&&s.data().entries)||{};render()},()=>{});
+  unDay=db.collection("recs").where("date","==",date).where("hid","==",hid).onSnapshot(s=>{const m={};s.docs.forEach(x=>{const e=x.data();m[e.sid]=e});day=m;render()},()=>{});
 }
 function go(n){date=n===0?snap(ymd(new Date()),-1):snap(addD(date,n),n);open=null;draft=null;watchDay();render()}
 $("#prev").onclick=()=>go(-1);$("#next").onclick=()=>go(1);$("#todayB").onclick=()=>go(0);
 
 /* students */
-let editId=null;
-function renderM(){$("#slist").innerHTML=students.map(s=>editId===s.id?`<li><input id="rn" value="${esc(s.name)}" style="text-align:start;flex:1"><button data-ren="${esc(s.id)}">حفظ</button><button data-cancel="1">إلغاء</button></li>`:`<li><span>${esc(s.name)}</span><button data-edit="${esc(s.id)}">تعديل</button><button data-mv="-1" data-id="${esc(s.id)}" aria-label="أعلى">▲</button><button data-mv="1" data-id="${esc(s.id)}" aria-label="أسفل">▼</button><button class="del" data-del="${esc(s.id)}">${confirmDel==="m"+s.id?"تأكيد":"حذف"}</button></li>`).join("")}
-$("#manageB").onclick=()=>{if(!canW){toast("هذه ليست حلقتك — عرض فقط");return}confirmDel=null;editId=null;renderM();$("#ovM").classList.add("show")};
+let editId=null,moveId=null;
+function renderM(){
+  const others=Object.keys(teachers).filter(t=>t!==hid);
+  $("#slist").innerHTML=students.map(s=>editId===s.id?`<li><input id="rn" value="${esc(s.name)}" style="text-align:start;flex:1"><button data-ren="${esc(s.id)}">حفظ</button><button data-cancel="1">إلغاء</button></li>`
+    :moveId===s.id?`<li style="flex-wrap:wrap"><span>${esc(s.name)} — نقل إلى:</span><div class="mvrow"><select id="mvTo">${others.map(t=>`<option value="${esc(t)}">حلقة ${esc(teachers[t].name)}</option>`).join("")}</select><button data-mvgo="${esc(s.id)}">نقل</button><button data-cancel="1">إلغاء</button></div></li>`
+    :`<li><span>${esc(s.name)}${s.num?`<span class="num">رقم ${esc(s.num)}</span>`:""}</span><button data-edit="${esc(s.id)}">تعديل</button>${others.length?`<button data-move="${esc(s.id)}">نقل</button>`:""}<button data-mv="-1" data-id="${esc(s.id)}" aria-label="أعلى">▲</button><button data-mv="1" data-id="${esc(s.id)}" aria-label="أسفل">▼</button><button class="del" data-del="${esc(s.id)}">${confirmDel==="m"+s.id?"تأكيد":"أرشفة"}</button></li>`).join("")
+    +(archived.length?`<li style="border:0;padding-top:16px"><span class="lbl" style="margin:0">طلاب مؤرشفون (بياناتهم محفوظة)</span></li>`+archived.map(s=>`<li><span style="color:var(--mute)">${esc(s.name)}${s.num?`<span class="num">رقم ${esc(s.num)}</span>`:""}</span><button data-hist="${esc(s.id)}">السجل</button><button data-unarc="${esc(s.id)}">استرجاع</button></li>`).join(""):"");
+}
+$("#manageB").onclick=()=>{if(!canW){toast("هذه ليست حلقتك — عرض فقط");return}confirmDel=null;editId=null;moveId=null;renderM();$("#ovM").classList.add("show")};
 $("#addB").onclick=async()=>{if(!db)return;const ns=$("#names").value.split("\n").map(s=>s.trim()).filter(Boolean);if(!ns.length)return;
   let o=students.reduce((m,s)=>Math.max(m,s.order||0),0);
-  try{for(const n of ns)await db.collection(base+"studs").add({name:n,order:++o,mode:"hifz"});$("#names").value="";toast("أضيف "+ns.length+" طالب")}catch(x){toast("تعذّرت الإضافة")}};
+  try{for(const n of ns)await db.collection("students").add({name:n,order:++o,mode:"hifz",hid});$("#names").value="";toast("أضيف "+ns.length+" طالب")}catch(x){toast("تعذّرت الإضافة")}};
 $("#slist").addEventListener("click",async ev=>{const b=ev.target.closest("button");if(!b)return;
-  if(b.dataset.edit){editId=b.dataset.edit;confirmDel=null;renderM();const i=$("#rn");i.focus();i.select();return}
-  if(b.dataset.cancel){editId=null;renderM();return}
+  if(b.dataset.move){moveId=b.dataset.move;editId=null;confirmDel=null;renderM();return}
+  if(b.dataset.mvgo){const to=$("#mvTo").value,s=stu(b.dataset.mvgo);if(!to||!s)return;
+    try{await window.__api("move",{sid:s.id,to});moveId=null;toast("تم نقل "+s.name+" إلى حلقة "+teachers[to].name)}catch(x){toast("تعذّر النقل")}renderM();return}
+  if(b.dataset.hist){showHist(b.dataset.hist);return}
+  if(b.dataset.unarc){try{await db.doc(SP(b.dataset.unarc)).update({archived:false,hid})}catch(x){toast("تعذّر الاسترجاع")}return}
+  if(b.dataset.edit){editId=b.dataset.edit;moveId=null;confirmDel=null;renderM();const i=$("#rn");i.focus();i.select();return}
+  if(b.dataset.cancel){editId=null;moveId=null;renderM();return}
   if(b.dataset.ren){const n=$("#rn").value.trim();if(!n)return;const id=b.dataset.ren;
-    try{await db.doc(SP(id)).update({name:n});
-      if(day[id]){day={...day,[id]:{...day[id],name:n}};await db.doc(DP(date)).set({date,entries:day})}
+    try{await db.doc(SP(id)).update({name:n,hid});
       editId=null;toast("تم تعديل الاسم")}catch(x){toast("تعذّر التعديل")}renderM();return}
-  if(b.dataset.del){const id=b.dataset.del;if(confirmDel!=="m"+id){confirmDel="m"+id;renderM();return}confirmDel=null;await db.doc(SP(id)).delete().catch(()=>toast("تعذّر الحذف"));return}
+  if(b.dataset.del){const id=b.dataset.del;if(confirmDel!=="m"+id){confirmDel="m"+id;renderM();return}confirmDel=null;await db.doc(SP(id)).update({archived:true,hid}).then(()=>toast("أُرشف الطالب، وسجله محفوظ")).catch(()=>toast("تعذّرت الأرشفة"));return}
   const i=students.findIndex(s=>s.id===b.dataset.id),j=i+ +b.dataset.mv;if(j<0||j>=students.length)return;
-  const a=students[i],c=students[j];await db.doc(SP(a.id)).update({order:c.order});await db.doc(SP(c.id)).update({order:a.order});
+  const a=students[i],c=students[j];await db.doc(SP(a.id)).update({order:c.order,hid});await db.doc(SP(c.id)).update({order:a.order,hid});
 });
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest(".ov").classList.remove("show"));
 document.querySelectorAll(".ov").forEach(o=>o.addEventListener("click",e=>{if(e.target===o&&o.id!=="ovT")o.classList.remove("show")}));
 
+async function showHist(sid){
+  const s=stu(sid)||archived.find(x=>x.id===sid)||{name:""};
+  $("#hTitle").textContent="سجل "+s.name+(s.num?" (رقم "+s.num+")":"");$("#hBody").innerHTML='<p class="note">جاري التحميل…</p>';$("#ovH").classList.add("show");
+  try{const q=await db.collection("recs").where("sid","==",sid).get();
+    const rs=q.docs.map(x=>x.data()).sort((a,b)=>a.date<b.date?1:-1);
+    const mv=(Array.isArray(s.moves)?s.moves:[]).map(m=>`<li><b>${esc(fmt(m.at,{day:"numeric",month:"long",year:"numeric"}))}</b><small>نُقل من حلقة ${esc((teachers[m.from]||{}).name||"؟")} إلى حلقة ${esc((teachers[m.to]||{}).name||"؟")}</small></li>`).join("");
+    $("#hBody").innerHTML=(mv?`<div class="lbl">التنقلات</div><ul class="hist">${mv}</ul><div class="lbl" style="margin-top:14px">التسجيلات</div>`:"")+(rs.length?`<ul class="hist">${rs.map(e=>`<li><b>${esc(fmt(e.date,{weekday:"long",day:"numeric",month:"long",year:"numeric"}))}</b> <small>حلقة ${esc((teachers[e.hid]||{}).name||"؟")} · ${esc(summary(e))}</small></li>`).join("")}</ul>`:'<p class="note">لا توجد تسجيلات بعد</p>');
+  }catch(x){$("#hBody").innerHTML='<p class="err">تعذّر تحميل السجل</p>'}
+}
 if(window.__LOCAL)$("#expBox").style.display="none";
 $("#expB").onclick=async()=>{
   if(!db||!dl){toast("التصدير غير متاح هنا");return}
-  try{const [a,b]=await Promise.all([db.collection(base+"studs").get(),db.collection(base+"days").get()]);const data={};
-    a.docs.forEach(x=>data["studs/"+x.id]=x.data());b.docs.forEach(x=>data["days/"+x.id]=x.data());
-    await dl.save({filename:"بيانات-الحلقة-"+ymd(new Date())+".json",data:JSON.stringify({app:"halaqa",v:1,data})});toast("تم التصدير")}
+  try{const [a,b]=await Promise.all([db.collection("students").where("hid","==",hid).get(),db.collection("recs").where("hid","==",hid).get()]);const data={};
+    a.docs.forEach(x=>data["students/"+x.id]=x.data());b.docs.forEach(x=>data["recs/"+x.id]=x.data());
+    await dl.save({filename:"بيانات-الحلقة-"+ymd(new Date())+".json",data:JSON.stringify({app:"halaqa",v:2,data})});toast("تم التصدير")}
   catch(x){if(!x||x.code!=="declined")toast("تعذّر التصدير")}
 };
 /* weekly report */
@@ -437,24 +470,27 @@ async function buildRep(){
   rUI();const R=rRange(),tok=++rTok;rep=null;
   $("#wLabel").textContent=R.label;
   $("#rTable").innerHTML='<p class="note">جاري التجميع…</p>';$("#rErr").textContent="";
-  let snaps;try{const q=await db.collection(base+"days").where("date",">=",R.a).where("date","<=",R.b).get();
-    snaps=q.docs.map(x=>({dt:x.data().date,en:x.data().entries||{}})).sort((x,y)=>x.dt<y.dt?-1:1)}
+  let snaps,allS={};try{const [q,qs]=await Promise.all([db.collection("recs").where("date",">=",R.a).where("date","<=",R.b).get(),db.collection("students").get()]);
+    qs.docs.forEach(x=>allS[x.id]={id:x.id,...x.data()});
+    const mine=new Set(students.map(s=>s.id)),by={};
+    q.docs.map(x=>x.data()).filter(e=>mine.has(e.sid)||e.hid===hid).forEach(e=>{(by[e.date]=by[e.date]||{})[e.sid]=e});
+    snaps=Object.keys(by).sort().map(dt=>({dt,en:by[dt]}))}
   catch(x){if(tok===rTok)$("#rTable").innerHTML='<p class="err">تعذّر تحميل البيانات</p>';return}
   if(tok!==rTok)return;
   const days=snaps.map(x=>x.dt);
   const per={},det=[];
   snaps.forEach(({dt,en})=>{for(const id in en){const e=en[id];
-    const p=per[id]||(per[id]={name:(stu(id)||e).name,mode:e.mode,pres:0,none:0,abs:0,exc:0,ayat:0,first:"",last:"",rev:0,tests:[],gs:[],lvl:0});
+    const p=per[id]||(per[id]={name:(stu(id)||allS[id]||e).name,num:(allS[id]||{}).num||"",mode:e.mode,pres:0,none:0,abs:0,exc:0,ayat:0,first:"",last:"",rev:0,tests:[],gs:[],lvl:0});
     p.mode=e.mode;
     if(e.att==="حاضر"){p.pres++;if(!e.surah&&!e.rFrom&&!(e.juzs&&e.juzs.length))p.none++}if(e.att==="غائب")p.abs++;if(e.att==="مستأذن")p.exc++;
     if(!AWAY.includes(e.att)){if(e.mode==="hifz"&&e.surah){p.ayat+=cnt(e.surah,e.from,e.surah2||e.surah,e.to);const a=`${SN[e.surah-1]} ${e.from}`,b=`${SN[(e.surah2||e.surah)-1]} ${e.to}`;if(!p.first)p.first=a;p.last=b}
       if(e.juz)p.juz=e.juz;if(e.lvl)p.lvl=e.lvl;if(e.rFrom)p.rev++;if(e.juzs)p.tests.push(...e.juzs);if(GV[e.grade])p.gs.push(GV[e.grade])}
-    det.push([dt,fmt(dt,{weekday:"long"}),p.name,MODE[e.mode]||"حفظ",e.att==="حاضر"&&!e.surah&&!e.rFrom&&!(e.juzs&&e.juzs.length)?"حاضر - بدون إنجاز":e.att,e.surah&&!AWAY.includes(e.att)?rng(e):"",e.juzs&&!AWAY.includes(e.att)?"اختبار تجريبي: "+e.juzs.map(pn).join("، "):(e.rFrom&&!AWAY.includes(e.att)?(e.mode==="juz"&&e.juz?"سرد "+pn(e.juz)+": ":e.mode==="level"&&e.lvl?"سرد مستوى ("+LN[e.lvl]+"): ":"")+SN[e.rFrom-1]+" – "+SN[e.rTo-1]:""),e.grade||""])}});
+    det.push([dt,fmt(dt,{weekday:"long"}),p.num,p.name,(teachers[e.hid]||{}).name||"",MODE[e.mode]||"حفظ",e.att==="حاضر"&&!e.surah&&!e.rFrom&&!(e.juzs&&e.juzs.length)?"حاضر - بدون إنجاز":e.att,e.surah&&!AWAY.includes(e.att)?rng(e):"",e.juzs&&!AWAY.includes(e.att)?"اختبار تجريبي: "+e.juzs.map(pn).join("، "):(e.rFrom&&!AWAY.includes(e.att)?(e.mode==="juz"&&e.juz?"سرد "+pn(e.juz)+": ":e.mode==="level"&&e.lvl?"سرد مستوى ("+LN[e.lvl]+"): ":"")+SN[e.rFrom-1]+" – "+SN[e.rTo-1]:""),e.grade||"",e.note||""])}});
   const order=[...students.map(s=>s.id),...Object.keys(per).filter(id=>!stu(id))];
-  const rows=order.map(id=>{const p=per[id];if(!p)return [stu(id).name,"—",0,0,0,0,0,"","",0,"","لم يُسجّل"];
+  const rows=order.map(id=>{const p=per[id];if(!p)return [stu(id).num||"",stu(id).name,"—",0,0,0,0,0,"","",0,"","لم يُسجّل"];
     const avg=p.gs.length?p.gs.reduce((a,b)=>a+b,0)/p.gs.length:0;
-    return [p.name,p.mode==="juz"?"مراجعة جزء"+(p.juz?" - "+pn(p.juz):""):p.mode==="level"?"مراجعة مستوى"+(p.lvl?" ("+LN[p.lvl]+")":""):"حفظ",p.pres,p.none,p.abs,p.exc,p.ayat,p.first,p.last,p.rev,[...new Set(p.tests)].sort((a,b)=>a-b).map(pn).join("، "),avg?GR[5-Math.round(avg)]+" ("+avg.toFixed(1)+")":""]});
-  const head=["الطالب","المرحلة","حضور","حضور بدون إنجاز","غياب","استئذان","آيات جديدة","بداية الحفظ","نهاية الحفظ","مرات المراجعة","الاختبارات التجريبية","متوسط التقييم"];
+    return [p.num,p.name,p.mode==="juz"?"مراجعة جزء"+(p.juz?" - "+pn(p.juz):""):p.mode==="level"?"مراجعة مستوى"+(p.lvl?" ("+LN[p.lvl]+")":""):"حفظ",p.pres,p.none,p.abs,p.exc,p.ayat,p.first,p.last,p.rev,[...new Set(p.tests)].sort((a,b)=>a-b).map(pn).join("، "),avg?GR[5-Math.round(avg)]+" ("+avg.toFixed(1)+")":""]});
+  const head=["الرقم","الطالب","المرحلة","حضور","حضور بدون إنجاز","غياب","استئذان","آيات جديدة","بداية الحفظ","نهاية الحفظ","مرات المراجعة","الاختبارات التجريبية","متوسط التقييم"];
   rep={head,rows,det,days,R,kind:rk};
   $("#rTable").innerHTML=rows.length?`<table><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${typeof c==="number"?' class="n"':""}>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`:'<p class="note">لا يوجد طلاب</p>';
 }
@@ -472,9 +508,9 @@ $("#xlsB").onclick=async()=>{
   try{await loadX()}catch(x){$("#rErr").textContent="تعذّر تحميل مكتبة Excel";return}
   const X=window.XLSX,wb=X.utils.book_new();
   const s1=X.utils.aoa_to_sheet([["حلقة "+((teachers[hid]||{}).name||"")],["التقرير "+KN[rep.kind]+": "+rep.R.label+" ("+rep.R.a+(rep.R.a!==rep.R.b?" إلى "+rep.R.b:"")+")"],["أيام مسجلة: "+rep.days.length],rep.head,...rep.rows]);
-  s1["!cols"]=[22,16,7,14,7,8,10,16,16,12,18,16].map(w=>({wch:w}));s1["!merges"]=[{s:{r:0,c:0},e:{r:0,c:5}},{s:{r:1,c:0},e:{r:1,c:5}}];
-  const s2=X.utils.aoa_to_sheet([["التاريخ","اليوم","الطالب","المرحلة","الحضور","الحفظ","المراجعة","التقييم"],...rep.det]);
-  s2["!cols"]=[12,10,22,16,16,20,32,10].map(w=>({wch:w}));
+  s1["!cols"]=[7,22,16,7,14,7,8,10,16,16,12,18,16].map(w=>({wch:w}));s1["!merges"]=[{s:{r:0,c:0},e:{r:0,c:5}},{s:{r:1,c:0},e:{r:1,c:5}}];
+  const s2=X.utils.aoa_to_sheet([["التاريخ","اليوم","الرقم","الطالب","الحلقة","المرحلة","الحضور","الحفظ","المراجعة","التقييم","ملاحظات"],...rep.det]);
+  s2["!cols"]=[12,10,7,22,16,16,16,20,32,10,40].map(w=>({wch:w}));
   X.utils.book_append_sheet(wb,s1,"الملخص");X.utils.book_append_sheet(wb,s2,"التفاصيل اليومية");
   wb.Workbook={Views:[{RTL:true}]};
   const buf=X.write(wb,{bookType:"xlsx",type:"array"});
@@ -486,11 +522,11 @@ $("#xlsB").onclick=async()=>{
 /* boot */
 function setH(tid){
   if(unSt)unSt();if(unDay)unDay();unSt=unDay=null;
-  hid=tid;const t=teachers[tid]||{};base=t.legacy?"":"h/"+tid+"/";canW=tid===uid||owner;
+  hid=tid;canW=tid===uid||owner;
   try{localStorage.setItem("halaqa",tid)}catch(e){}
   students=[];day={};open=null;draft=null;
   $("#manageB").style.opacity=canW?1:.45;
-  unSt=db.collection(base+"studs").onSnapshot(s=>{loaded=true;students=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>(a.order||0)-(b.order||0));
+  unSt=db.collection("students").where("hid","==",hid).onSnapshot(s=>{loaded=true;const all=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>(a.order||0)-(b.order||0));students=all.filter(x=>!x.archived);archived=all.filter(x=>x.archived);
     if($("#ovM").classList.contains("show")&&!editId)renderM();if(!busy)render()},()=>{loaded=true;render()});
   watchDay();render();
 }
@@ -514,6 +550,7 @@ if(C&&typeof C.use==="function"){
     if(!db){clearTimeout(tm);loaded=true;render();return}
     uid=u?await u.id():null;owner=u?await u.isOwner():false;
     if(!uid){clearTimeout(tm);loaded=true;$("#list").innerHTML='<div class="empty"><b>سجّل الدخول أولاً</b>افتح الصفحة وأنت مسجل الدخول في حساب Claude.</div>';return}
+    if(owner&&window.__api){try{const r=await window.__api("migrate");if(r&&r.migrated)toast("تم تحديث البيانات: "+r.students+" طالب، "+r.recs+" تسجيل")}catch(e){}}
     let first=true;
     db.collection("teachers").onSnapshot(s=>{clearTimeout(tm);teachers={};s.docs.forEach(x=>teachers[x.id]=x.data());
       if(!teachers[uid]){$("#ovT").classList.add("show");loaded=true;$("#list").innerHTML='<p class="note">سجّل اسمك للبدء</p>';renderH();return}
