@@ -148,6 +148,35 @@ td.n{text-align:center}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--head);color:var(--bg);padding:11px 20px;border-radius:12px;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s;font-weight:500;box-shadow:0 8px 24px rgb(0 0 0/.18)}
 .toast.show{opacity:1}
 
+
+/* desktop: split view — list on the right, the selected student's form on the left */
+#pane{display:none}
+.hlogo{display:none}
+@media(min-width:980px){
+  .brand .wrap,header .wrap,footer .wrap{max-width:1180px}
+  main.wrap{max-width:calc(1180px + 2*var(--gut));display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);gap:20px;align-items:start;padding-top:18px}
+  .st{scroll-margin-bottom:90px}
+  .st.on{background:var(--soft);box-shadow:none}
+  .st.on .sh{min-height:64px}
+  #pane{display:block;position:sticky;top:calc(var(--hdr,130px) + 18px);max-height:calc(100vh - var(--hdr,130px) - 18px - 96px);min-height:320px;overflow:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--pri);border-radius:var(--r);box-shadow:0 10px 30px rgb(74 46 32/.10)}
+  #pane:empty{display:none}
+  .ph{display:flex;align-items:center;gap:14px;padding:16px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:1}
+  .ph .dot{width:42px;height:42px;font-size:17px}
+  .ph .nm b{font-size:20px;font-weight:700}
+  #pane .body{border-top:0;margin:0;padding:18px 20px 0;gap:18px}
+  #pane .acts{position:sticky;bottom:0;background:var(--card);padding:12px 0 18px;margin-top:-4px;border-top:1px solid var(--line)}
+  #pane .rw{grid-template-columns:2.2em minmax(0,3fr) minmax(0,1fr)}
+  .pempty{padding:56px 32px;text-align:center;color:var(--mute);display:grid;justify-items:center;gap:6px}
+  .pempty b{color:var(--head);font-size:22px}
+  .pempty p{margin:0 0 14px;max-width:34em}
+  .pempty .go{padding:0 28px}
+  .pempty .ok{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--pri);color:var(--priInk);font-size:26px;font-weight:700;margin-bottom:6px}
+  #clrAll{font-size:14px;min-height:46px}
+  .brand{display:none}
+  header .wrap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;align-items:center}
+  .hlogo{display:block;height:64px;width:auto}
+  .toast{left:auto;right:max(var(--gut),calc((100vw - 1180px)/2));width:min(400px,36vw);transform:none;text-align:center;bottom:104px}
+}
 /* hover and press */
 @media(hover:hover) and (pointer:fine){
   .go:not(:disabled):hover{background:var(--priDk);transform:translateY(-1px)}
@@ -185,6 +214,8 @@ td.n{text-align:center}
 </div></div>
 <header>
   <div class="wrap">
+    <img class="hlogo" src="/assets/logo-white.png" width="892" height="227" alt="حلقات جامع العجلان لتحفيظ القرآن الكريم وعلومه">
+    <div class="hmain">
     <div class="hrow">
       <button class="nav" dir="ltr" id="prev" aria-label="اليوم السابق">›</button>
       <h1 id="dlabel">سجل الحلقة</h1>
@@ -192,9 +223,10 @@ td.n{text-align:center}
     </div>
     <div class="hrow hsel" id="hRow" style="display:none"><select id="hSel" aria-label="اختر الحلقة"></select><button class="nav" id="hAdm">إدارة</button></div>
     <div class="prog"><span id="pcount">0 / 0</span><div class="bar" role="presentation"><i id="pbar" style="width:0"></i></div><button class="nav today" id="todayB">اليوم</button></div>
+    </div>
   </div>
 </header>
-<main id="list" class="wrap" tabindex="-1"><p class="note">جاري التحميل…</p></main>
+<main id="work" class="wrap"><div id="list" tabindex="-1"><p class="note">جاري التحميل…</p></div><aside id="pane" aria-label="تسجيل الطالب"></aside></main>
 <footer><div class="wrap">
   <button id="manageB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.7.7 2.8 2.4 3 5.2"/></svg>الطلاب</button>
   <button id="dirB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>كل الطلاب</button>
@@ -446,20 +478,34 @@ function form(s){
   h+=`<div class="acts">${day[s.id]?`<button class="ghost" data-act="clear">${confirmDel===s.id?"تأكيد الحذف":"حذف تسجيل اليوم"}</button>`:""}<button class="go" data-act="save"${busy?" disabled":""}>حفظ ← التالي</button></div>`;
   return `<div class="body">${h}</div>`;
 }
+const DESK=matchMedia("(min-width:980px)");
+function paneHTML(n){
+  if(!open){const nx=students.find(x=>!day[x.id]);
+    return nx?`<div class="pempty"><b>اختر طالباً من القائمة</b><p>سجّل حضوره وحفظه ومراجعته هنا، وبعد الحفظ ينتقل تلقائياً للطالب التالي.</p>${canW?`<button class="go" data-act="open" data-id="${esc(nx.id)}">ابدأ بـ ${esc(nx.name)}</button>`:""}</div>`
+      :`<div class="pempty"><span class="ok">✓</span><b>اكتمل تسجيل اليوم</b><p>سجّلت كل الطلاب (${n}). اختر أي طالب لتعديل تسجيله.</p></div>`}
+  const s=stu(open);if(!s)return "";const i=students.indexOf(s),e=day[s.id],away=e&&AWAY.includes(e.att);
+  return `<div class="ph${e?" done":""}${away?" abs":""}"><span class="dot">${e?(away?"✕":"✓"):i+1}</span><span class="nm"><b>${esc(s.name)}${s.num?`<span class="num">رقم ${esc(s.num)}</span>`:""}</b><small>${e?esc(summary(e)):"لم يُسجّل بعد"} · ${fmt(date,{weekday:"long",day:"numeric",month:"long"})}</small></span><button class="x" data-act="open" data-id="${esc(s.id)}" aria-label="إغلاق">✕</button></div>${form(s)}`;
+}
 function render(){
   $("#dlabel").textContent=fmt(date);
   const n=students.filter(s=>day[s.id]).length;
   $("#pcount").textContent=`${n} / ${students.length}`;
   $("#pbar").style.width=students.length?(n/students.length*100)+"%":"0";
   if(!loaded)return;
+  $("#pane").innerHTML="";
   if(!db){$("#list").innerHTML=`<div class="empty"><b>الحفظ غير متاح هنا</b>افتح الصفحة من رابطها على claude.ai وأنت مسجل الدخول.</div>`;return}
   if(!students.length){$("#list").innerHTML=`<div class="empty"><b>ابدأ بإضافة الطلاب</b>اضغط «الطلاب» تحت وألصق الأسماء، اسم في كل سطر.</div>`;return}
   $("#list").innerHTML=students.map((s,i)=>{const e=day[s.id],on=open===s.id,away=e&&AWAY.includes(e.att);
-    return `<section class="st${on?" on":""}${e?" done":""}${away?" abs":""}" id="s-${esc(s.id)}"><button class="sh" data-act="open" data-id="${esc(s.id)}"><span class="dot">${e?(away?"✕":"✓"):i+1}</span><span class="nm"><b>${esc(s.name)}${s.num?`<span class="num">رقم ${esc(s.num)}</span>`:""}</b><small>${e?esc(summary(e)):"لم يُسجّل"}</small></span><span class="tag">${({hifz:"حفظ",juz:"جزء",level:"مستوى"})[on?draft.mode:s.mode]||"حفظ"}</span></button>${on?form(s):""}</section>`}).join("")
+    return `<section class="st${on?" on":""}${e?" done":""}${away?" abs":""}" id="s-${esc(s.id)}"><button class="sh" data-act="open" data-id="${esc(s.id)}"><span class="dot">${e?(away?"✕":"✓"):i+1}</span><span class="nm"><b>${esc(s.name)}${s.num?`<span class="num">رقم ${esc(s.num)}</span>`:""}</b><small>${e?esc(summary(e)):"لم يُسجّل"}</small></span><span class="tag">${({hifz:"حفظ",juz:"جزء",level:"مستوى"})[on?draft.mode:s.mode]||"حفظ"}</span></button>${on&&!DESK.matches?form(s):""}</section>`}).join("")
     +(n&&canW?`<button class="ghost" id="clrAll" style="width:100%;margin-top:8px">${confirmDel==="all"?"تأكيد حذف كل تسجيلات هذا اليوم ("+n+")":"حذف كل تسجيلات هذا اليوم"}</button>`:"");
+  if(DESK.matches)$("#pane").innerHTML=paneHTML(n);
 }
 function openS(id,scroll){open=id;err="";confirmDel=null;draft=id?mkDraft(stu(id)):null;render();
-  if(id&&scroll)requestAnimationFrame(()=>document.getElementById("s-"+id)?.scrollIntoView({behavior:"smooth",block:"start"}))}
+  if(id&&scroll)requestAnimationFrame(()=>{const el=document.getElementById("s-"+id);
+    if(DESK.matches){$("#pane").scrollTop=0;el?.scrollIntoView({behavior:"smooth",block:"nearest"})}else el?.scrollIntoView({behavior:"smooth",block:"start"})})}
+DESK.addEventListener("change",()=>render());
+document.addEventListener("keydown",ev=>{if(!DESK.matches||document.querySelector(".ov.show")||ev.target.closest&&ev.target.closest("#list"))return;if((ev.ctrlKey||ev.metaKey)&&ev.key==="Enter"&&open&&!busy){ev.preventDefault();save()}});
+{const hd=document.querySelector("header"),setH=()=>{document.documentElement.style.setProperty("--hdr",hd.offsetHeight+"px");};setH();new ResizeObserver(setH).observe(hd)}
 
 async function save(){
   const s=stu(open),d=draft,away=AWAY.includes(d.att),dn=d.mode==="hifz"&&d.didNew,dr=d.didRev;
@@ -494,7 +540,7 @@ async function clearE(){
   try{await db.doc(RP(open,date)).delete();day=nd;openS(open)}catch(x){err="تعذّر الحذف";render()}
 }
 
-$("#list").addEventListener("click",async ev=>{
+$("#work").addEventListener("click",async ev=>{
   if(ev.target.id==="clrAll"){if(confirmDel!=="all"){confirmDel="all";render();return}
     try{for(const sid of Object.keys(day))await db.doc(RP(sid,date)).delete();day={};confirmDel=null;open=null;draft=null;render();toast("تم حذف تسجيلات اليوم")}catch(x){toast("تعذّر الحذف")}return}
   const b=ev.target.closest("[data-act]");if(!b)return;const a=b.dataset.act,v=b.dataset.v;
@@ -509,7 +555,7 @@ $("#list").addEventListener("click",async ev=>{
   if(a==="hist"){showHist(open);return}
   if(a==="save")save();if(a==="clear")clearE();
 });
-$("#list").addEventListener("input",ev=>{if(ev.target.dataset.note&&draft){draft.note=ev.target.value;return}const f=ev.target.dataset.f;if(!f||!draft)return;const v=parseInt(ev.target.value,10);
+$("#work").addEventListener("input",ev=>{if(ev.target.dataset.note&&draft){draft.note=ev.target.value;return}const f=ev.target.dataset.f;if(!f||!draft)return;const v=parseInt(ev.target.value,10);
   if(f==="surah"){const same=draft.surah===draft.surah2,sz=same?draft.to-draft.from+1:5;draft.surah=v;draft.from=1;if(same){draft.surah2=v;draft.to=Math.min(SA[v-1],Math.max(1,sz))}render();return}
   if(f==="juz"||f==="lvl"){draft[f]=v;draft.rFrom=0;fixR(Object.assign(draft,{rTo:0}));render();return}
   if(f==="surah2"){draft.surah2=v;draft.to=v===draft.surah?Math.max(draft.from,Math.min(draft.to,SA[v-1])):SA[v-1];render();return}
