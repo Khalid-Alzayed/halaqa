@@ -1,4 +1,4 @@
-// API سجل الحلقة — Cloudflare Worker + D1 (binding اسمه DB)
+// API حَلَقة — Cloudflare Worker + D1 (binding اسمه DB)
 // المتغيرات المطلوبة: JOIN_CODE (رمز المعلمين) و ADMIN_CODE (رمز المشرف)
 //
 // نموذج البيانات (v2):
