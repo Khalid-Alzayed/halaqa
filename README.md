@@ -1,4 +1,4 @@
-# سجل الحلقة — Cloudflare Worker + D1
+# حَلَقة — Cloudflare Worker + D1
 
 The full step-by-step guide (English) is in the Claude Doc "Halaqa Tracker — Deploying to Cloudflare".
 
