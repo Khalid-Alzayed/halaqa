@@ -506,8 +506,13 @@ const lvlOpts=sel=>[1,2,3,4,5,6].map(l=>`<option value="${l}"${l==sel?" selected
 const MODE={hifz:"حفظ",juz:"مراجعة جزء",level:"مراجعة مستوى"};
 const juzOpts=sel=>[1,2,3,4,5,6].map(g=>`<optgroup label="${LN[g]}">${LV(g).map(p=>`<option value="${p[0]}"${p[0]==sel?" selected":""}>${p[0]} · ${p[1]}</option>`).join("")}</optgroup>`).join("");
 const cnt=(a,x,b,y)=>{if(a===b)return y-x+1;let n=SA[a-1]-x+1+y;for(let i=Math.min(a,b)+1;i<Math.max(a,b);i++)n+=SA[i-1];return n};
-/* progress in surahs: each surah counts as 1, a partial surah as the share of its ayat (half of a surah = 0.5) */
-const sfr=(a,x,b,y)=>{if(a===b)return (y-x+1)/SA[a-1];let n=(SA[a-1]-x+1)/SA[a-1]+y/SA[b-1];n+=Math.max(0,Math.abs(a-b)-1);return n};
+/* progress in pages of the Madinah mushaf (604 pages). PS[p-1] = id of the first ayah on page p (ids run 1..6236), last entry closes page 604.
+   Each ayah weighs 1/(ayat on its page), so a full page = 1 and part of a page = its share of that page's ayat. */
+const PS=[1,8,13,24,32,37,45,56,65,69,77,84,91,96,101,109,113,120,127,134,142,149,153,161,171,177,184,189,194,198,204,210,218,223,227,232,238,241,245,253,256,260,264,267,272,277,282,289,290,294,303,309,316,323,331,339,346,355,364,371,377,385,394,402,409,415,426,434,442,447,451,459,467,474,480,488,494,500,505,508,513,517,520,527,531,538,545,553,559,568,573,580,585,588,595,599,607,615,621,628,634,641,648,656,664,669,672,675,679,683,687,693,701,706,711,715,720,727,734,740,746,752,759,765,773,778,783,790,798,808,817,825,834,842,849,858,863,871,880,884,891,900,908,914,921,927,932,936,941,947,955,966,977,985,992,998,1006,1012,1022,1028,1036,1042,1050,1059,1075,1085,1092,1098,1104,1110,1114,1118,1125,1133,1142,1150,1161,1169,1177,1186,1194,1201,1206,1213,1222,1230,1236,1242,1249,1256,1262,1267,1272,1276,1283,1290,1297,1304,1308,1315,1322,1329,1335,1342,1347,1353,1358,1365,1371,1379,1385,1390,1398,1407,1418,1426,1435,1443,1453,1462,1471,1479,1486,1493,1502,1511,1519,1527,1536,1545,1555,1562,1571,1582,1591,1601,1611,1619,1627,1634,1640,1649,1660,1666,1675,1683,1692,1700,1708,1713,1721,1726,1736,1742,1750,1756,1761,1769,1775,1784,1793,1803,1818,1834,1854,1873,1893,1908,1916,1928,1936,1944,1956,1966,1974,1981,1989,1995,2004,2012,2020,2030,2037,2047,2057,2068,2079,2088,2096,2105,2116,2126,2134,2145,2156,2161,2168,2175,2186,2194,2202,2215,2224,2238,2251,2262,2276,2289,2302,2315,2327,2346,2361,2386,2400,2413,2425,2436,2447,2462,2474,2484,2494,2508,2519,2528,2541,2556,2565,2574,2585,2596,2601,2611,2619,2626,2634,2642,2651,2660,2668,2674,2691,2701,2716,2733,2748,2763,2778,2792,2802,2812,2819,2823,2828,2835,2845,2850,2853,2858,2867,2876,2888,2899,2911,2923,2933,2952,2972,2993,3016,3044,3069,3092,3116,3139,3160,3173,3182,3195,3204,3215,3223,3236,3248,3258,3266,3274,3281,3288,3296,3303,3312,3323,3330,3337,3347,3355,3364,3371,3379,3386,3393,3404,3415,3425,3434,3442,3451,3460,3470,3481,3489,3498,3504,3515,3524,3534,3540,3549,3556,3564,3569,3577,3584,3588,3596,3607,3614,3621,3629,3638,3646,3655,3664,3672,3679,3691,3699,3705,3718,3733,3746,3760,3776,3789,3813,3840,3865,3891,3915,3942,3971,3987,3997,4013,4032,4054,4064,4069,4080,4090,4099,4106,4115,4126,4133,4141,4150,4159,4167,4174,4183,4192,4200,4211,4219,4230,4239,4248,4257,4265,4273,4283,4288,4295,4304,4317,4324,4336,4348,4359,4373,4386,4399,4415,4433,4454,4474,4487,4496,4506,4516,4525,4531,4539,4546,4557,4565,4575,4584,4593,4599,4607,4612,4617,4624,4631,4646,4666,4682,4706,4727,4750,4767,4785,4811,4829,4853,4874,4896,4918,4942,4969,4996,5030,5056,5079,5087,5094,5100,5105,5111,5116,5126,5130,5136,5143,5151,5156,5162,5169,5178,5186,5193,5200,5209,5218,5223,5230,5237,5242,5254,5268,5287,5314,5332,5358,5386,5415,5430,5448,5461,5476,5495,5513,5543,5571,5597,5617,5642,5673,5703,5728,5759,5801,5830,5855,5883,5910,5932,5964,5994,6017,6044,6073,6099,6126,6138,6156,6177,6194,6208,6222,6237];
+const SO=SA.reduce((o,n,i)=>(o.push(o[i]+n),o),[0]);
+const CW=(()=>{const w=new Float64Array(6237);for(let p=0;p<604;p++)for(let i=PS[p];i<PS[p+1];i++)w[i]=w[i-1]+1/(PS[p+1]-PS[p]);return w})();
+const seg=(s,x,y)=>CW[SO[s-1]+y]-CW[SO[s-1]+x-1];
+const spg=(a,x,b,y)=>{if(a===b)return seg(a,x,y);let n=seg(a,x,SA[a-1])+seg(b,1,y);for(let i=Math.min(a,b)+1;i<Math.max(a,b);i++)n+=seg(i,1,SA[i-1]);return n};
 const r1=v=>Math.round(v*10)/10;
 const rng=e=>{const b=e.surah2||e.surah;return b===e.surah?`${SN[e.surah-1]} ${e.from}–${e.to}`:`${SN[e.surah-1]} ${e.from} – ${SN[b-1]} ${e.to}`};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -762,7 +767,6 @@ async function openAdmKeep(){const keep=aSt;await openAdm();aSt=keep;renderAdm()
 
 /* all-students directory */
 let SD=[],sSort="name",sOpen=null,sFull=null;
-const TOTAL=SA.reduce((a,b)=>a+b,0);
 /* how far into the Quran the student has memorized: from الناس backwards (default), or from البقرة forwards if their direction is "up" */
 /* direction is set per student (s.dir), default: from الناس. Position = furthest surah reached in any record */
 const sDir=s=>s.dir==="up"?"up":"down";
@@ -771,9 +775,9 @@ function cov(s,rs){const up=sDir(s)==="up",mx={};
   (rs||[]).forEach(e=>{if(!e.surah||AWAY.includes(e.att))return;const a=e.surah,b=e.surah2||e.surah;
     if(a===b)add(a,e.to);else{add(a,SA[a-1]);add(b,e.to);for(let i=Math.min(a,b)+1;i<Math.max(a,b);i++)add(i,SA[i-1])}});
   const L=s.last||{};if(L.surah&&L.to)add(L.surah,L.to);
-  const ks=Object.keys(mx).map(Number);if(!ks.length)return {a:0,s:0};
+  const ks=Object.keys(mx).map(Number);if(!ks.length)return 0;
   const t=up?Math.max(...ks):Math.min(...ks);
-  return {a:(up?SA.slice(0,t-1):SA.slice(t)).reduce((a,b)=>a+b,0)+mx[t],s:r1((up?t-1:114-t)+mx[t]/SA[t-1])}}
+  return r1((up?CW[SO[t-1]]:604-CW[SO[t]])+seg(t,1,mx[t]))}
 function sProg(s){const L=s.last||{};
   if(s.mode==="level")return "مراجعة مستوى"+(L.lvl?": "+LN[L.lvl]:"");
   if(s.mode==="juz")return "مراجعة جزء"+(L.juz?": "+pn(L.juz):"");
@@ -784,14 +788,14 @@ async function loadDir(){
     const by={};qr.docs.forEach(x=>{const e=x.data();(by[e.sid]=by[e.sid]||[]).push(e)});
     SD=qs.docs.map(x=>({id:x.id,...x.data()})).filter(s=>!s.archived).map(s=>{const rs=(by[s.id]||[]).sort((a,b)=>a.date<b.date?1:-1);
       const gs=rs.flatMap(gvAll),avg=mean(gs),gn=rs.map(gvNew).filter(Boolean),gr=rs.map(gvRev).filter(Boolean);
-      let sur=0,pres=0,abs=0,exc=0,none=0;rs.forEach(e=>{if(e.att==="حاضر"||REM(e.att)){pres++;if(REM(e.att))exc++;if(!e.surah&&!e.rFrom&&!(e.juzs&&e.juzs.length))none++}if(e.att==="غائب")abs++;
-        if(e.surah&&!AWAY.includes(e.att))sur+=sfr(e.surah,e.from,e.surah2||e.surah,e.to)});
-      const c=cov(s,rs);return {...s,rs,avg,nr:gs.length,gs,gn,gr,sur:r1(sur),pres,abs,exc,none,cv:c.s,cvA:c.a}});
+      let pg=0,pres=0,abs=0,exc=0,none=0;rs.forEach(e=>{if(e.att==="حاضر"||REM(e.att)){pres++;if(REM(e.att))exc++;if(!e.surah&&!e.rFrom&&!(e.juzs&&e.juzs.length))none++}if(e.att==="غائب")abs++;
+        if(e.surah&&!AWAY.includes(e.att))pg+=spg(e.surah,e.from,e.surah2||e.surah,e.to)});
+      return {...s,rs,avg,nr:gs.length,gs,gn,gr,pg:r1(pg),pres,abs,exc,none,cv:cov(s,rs)}});
     renderDir()}catch(x){$("#sList").innerHTML='<li style="border:0"><p class="err">تعذّر تحميل البيانات</p></li>'}
 }
 function dirList(){const q=$("#sQ").value.trim();
   let L=SD.filter(s=>!q||s.name.includes(q)||String(s.num)===q.replace(/\D/g,"")||((teachers[s.hid]||{}).name||"").includes(q));
-  L.sort(sSort==="rate"?(a,b)=>((!a.nr)-(!b.nr))||(b.avg-a.avg)||(b.nr-a.nr):sSort==="prog"?(a,b)=>(b.cv-a.cv)||(b.cvA-a.cvA)||a.name.localeCompare(b.name,"ar"):(a,b)=>a.name.localeCompare(b.name,"ar"));
+  L.sort(sSort==="rate"?(a,b)=>((!a.nr)-(!b.nr))||(b.avg-a.avg)||(b.nr-a.nr):sSort==="prog"?(a,b)=>(b.cv-a.cv)||a.name.localeCompare(b.name,"ar"):(a,b)=>a.name.localeCompare(b.name,"ar"));
   return L}
 function renderDir(){
   const L=dirList();
@@ -805,8 +809,8 @@ function renderDir(){
         <dt>تقييم الحفظ</dt><dd>${s.gn.length?esc(GR[5-Math.round(mean(s.gn))])+" ("+mean(s.gn).toFixed(2)+"، "+s.gn.length+")":"—"}</dd>
         <dt>تقييم المراجعة</dt><dd>${s.gr.length?esc(GR[5-Math.round(mean(s.gr))])+" ("+mean(s.gr).toFixed(2)+"، "+s.gr.length+")":"—"}</dd>
         <dt>الحضور</dt><dd>${s.pres} حاضر${s.exc||s.none?" (منها "+[s.exc?s.exc+" عن بعد":"",s.none?s.none+" بدون إنجاز":""].filter(Boolean).join("، ")+")":""} · ${s.abs} غائب</dd>
-        <dt>موضعه في الحفظ</dt><dd>${s.cv?"≈ "+s.cv+" سورة ("+(s.cvA/TOTAL*100).toFixed(1)+"% من القرآن)"+(sDir(s)==="up"?" من البقرة":" من الناس"):"لم يُسجّل موضع بعد"}</dd>
-        <dt>حفظ جديد مسجّل</dt><dd>${s.sur} سورة</dd>${mv?`<dt>التنقلات</dt><dd>${mv}</dd>`:""}</dl>
+        <dt>موضعه في الحفظ</dt><dd>${s.cv?"≈ "+s.cv+" صفحة ("+(s.cv/604*100).toFixed(1)+"% من القرآن)"+(sDir(s)==="up"?" من البقرة":" من الناس"):"لم يُسجّل موضع بعد"}</dd>
+        <dt>حفظ جديد مسجّل</dt><dd>${s.pg} صفحة</dd>${mv?`<dt>التنقلات</dt><dd>${mv}</dd>`:""}</dl>
         <div class="more"><button class="chip" data-xls="${esc(s.id)}" style="width:100%;margin-bottom:10px">تقرير Excel شامل لهذا الطالب</button><div class="lbl">السجل (${s.rs.length})</div>${s.rs.length?`<ul class="hist">${rs.map(e=>`<li><b>${esc(fmt(e.date,{weekday:"short",day:"numeric",month:"short",year:"numeric"}))}</b><small>حلقة ${esc((teachers[e.hid]||{}).name||"؟")} · ${esc(summary(e))}</small></li>`).join("")}</ul>${s.rs.length>10&&sFull!==s.id?`<button class="chip" data-full="${esc(s.id)}" style="width:100%;margin-top:8px">عرض السجل كاملاً</button>`:""}`:'<p class="note">لا توجد تسجيلات</p>'}</div>`}
     return h+"</li>"}).join("")||'<li style="border:0"><p class="note">لا يوجد طلاب</p></li>';
 }
@@ -814,8 +818,8 @@ const fnSafe=t=>String(t).replace(/[\\/:*?"<>|.]/g,"").trim();
 const REC_HEAD=["التاريخ","اليوم","الرقم","الطالب","الحلقة","المرحلة","الحضور","الحفظ","المراجعة","تقييم الحفظ","تقييم المراجعة","ملاحظات"];
 const recRow=(s,e)=>[e.date,fmt(e.date,{weekday:"long"}),s.num||"",s.name,tName(e.hid),...recCols(e)];
 const avgCell=a=>a.length?GR[5-Math.round(mean(a))]+" ("+mean(a).toFixed(2)+")":"";
-const SUM_HEAD=["الرقم","الطالب","الحلقة الحالية","المرحلة","موضعه في الحفظ (سورة)","النسبة من القرآن","المتوسط العام","تقييم الحفظ","تقييم المراجعة","عدد التقييمات","حاضر","منها عن بعد","منها بدون إنجاز","غائب","حفظ جديد مسجّل (سورة)","عدد التنقلات","أول تسجيل","آخر تسجيل"];
-const sumRow=s=>[s.num||"",s.name,tName(s.hid),sProg(s),s.cv||0,s.cvA?+(s.cvA/TOTAL*100).toFixed(1):0,avgCell(s.gs),avgCell(s.gn),avgCell(s.gr),s.gs.length,s.pres,s.exc,s.none,s.abs,s.sur,(s.moves||[]).length,s.rs.length?s.rs[s.rs.length-1].date:"",s.rs.length?s.rs[0].date:""];
+const SUM_HEAD=["الرقم","الطالب","الحلقة الحالية","المرحلة","موضعه في الحفظ (صفحة)","النسبة من القرآن","المتوسط العام","تقييم الحفظ","تقييم المراجعة","عدد التقييمات","حاضر","منها عن بعد","منها بدون إنجاز","غائب","حفظ جديد مسجّل (صفحة)","عدد التنقلات","أول تسجيل","آخر تسجيل"];
+const sumRow=s=>[s.num||"",s.name,tName(s.hid),sProg(s),s.cv||0,s.cv?+(s.cv/604*100).toFixed(1):0,avgCell(s.gs),avgCell(s.gn),avgCell(s.gr),s.gs.length,s.pres,s.exc,s.none,s.abs,s.pg,(s.moves||[]).length,s.rs.length?s.rs[s.rs.length-1].date:"",s.rs.length?s.rs[0].date:""];
 const MOVE_HEAD=["الرقم","الطالب","التاريخ","من حلقة","إلى حلقة"];
 const moveRows=s=>(Array.isArray(s.moves)?s.moves:[]).map(m=>[s.num||"",s.name,m.at,tName(m.from),tName(m.to)]);
 async function saveBook(sheets,filename){
@@ -884,16 +888,16 @@ async function buildRep(){
   const days=snaps.map(x=>x.dt);
   const per={},det=[];
   snaps.forEach(({dt,en})=>{for(const id in en){const e=en[id];
-    const p=per[id]||(per[id]={name:(stu(id)||allS[id]||e).name,num:(allS[id]||{}).num||"",mode:e.mode,pres:0,none:0,abs:0,exc:0,sur:0,first:"",last:"",rev:0,tests:[],gs:[],gn:[],gr:[],lvl:0});
+    const p=per[id]||(per[id]={name:(stu(id)||allS[id]||e).name,num:(allS[id]||{}).num||"",mode:e.mode,pres:0,none:0,abs:0,exc:0,pg:0,first:"",last:"",rev:0,tests:[],gs:[],gn:[],gr:[],lvl:0});
     p.mode=e.mode;
     if(e.att==="حاضر"||REM(e.att)){p.pres++;if(REM(e.att))p.exc++;if(!e.surah&&!e.rFrom&&!(e.juzs&&e.juzs.length))p.none++}if(e.att==="غائب")p.abs++;
-    if(!AWAY.includes(e.att)){if(e.mode==="hifz"&&e.surah){p.sur+=sfr(e.surah,e.from,e.surah2||e.surah,e.to);const a=`${SN[e.surah-1]} ${e.from}`,b=`${SN[(e.surah2||e.surah)-1]} ${e.to}`;if(!p.first)p.first=a;p.last=b}
+    if(!AWAY.includes(e.att)){if(e.mode==="hifz"&&e.surah){p.pg+=spg(e.surah,e.from,e.surah2||e.surah,e.to);const a=`${SN[e.surah-1]} ${e.from}`,b=`${SN[(e.surah2||e.surah)-1]} ${e.to}`;if(!p.first)p.first=a;p.last=b}
       if(e.juz)p.juz=e.juz;if(e.lvl)p.lvl=e.lvl;if(e.rFrom)p.rev++;if(e.juzs)p.tests.push(...e.juzs);p.gs.push(...gvAll(e));if(gvNew(e))p.gn.push(gvNew(e));if(gvRev(e))p.gr.push(gvRev(e))}
     det.push([dt,fmt(dt,{weekday:"long"}),p.num,p.name,(teachers[e.hid]||{}).name||"",MODE[e.mode]||"حفظ",(e.att==="حاضر"||REM(e.att))&&!e.surah&&!e.rFrom&&!(e.juzs&&e.juzs.length)?attL(e.att)+" - بدون إنجاز":attL(e.att),e.surah&&!AWAY.includes(e.att)?rng(e):"",e.juzs&&!AWAY.includes(e.att)?"اختبار تجريبي: "+e.juzs.map(pn).join("، "):(e.rFrom&&!AWAY.includes(e.att)?(e.mode==="juz"&&e.juz?"سرد "+pn(e.juz)+": ":e.mode==="level"&&e.lvl?"سرد مستوى ("+LN[e.lvl]+"): ":"")+SN[e.rFrom-1]+" – "+SN[e.rTo-1]:""),e.gNew||(!e.gRev&&e.surah?e.grade||"":""),e.gRev||(!e.gNew&&!e.surah?e.grade||"":""),e.note||""])}});
   const order=[...students.map(s=>s.id),...Object.keys(per).filter(id=>!stu(id))];
   const rows=order.map(id=>{const p=per[id];if(!p)return [stu(id).num||"",stu(id).name,"—",0,0,0,0,0,"","",0,"","","","لم يُسجّل"];
-    return [p.num,p.name,p.mode==="juz"?"مراجعة جزء"+(p.juz?" - "+pn(p.juz):""):p.mode==="level"?"مراجعة مستوى"+(p.lvl?" ("+LN[p.lvl]+")":""):"حفظ",p.pres,p.exc,p.none,p.abs,r1(p.sur),p.first,p.last,p.rev,[...new Set(p.tests)].sort((a,b)=>a-b).map(pn).join("، "),avgTxt(p.gn),avgTxt(p.gr),avgTxt(p.gs)]});
-  const head=["الرقم","الطالب","المرحلة","حضور","منها عن بعد","حضور بدون إنجاز","غياب","سور جديدة","بداية الحفظ","نهاية الحفظ","مرات المراجعة","الاختبارات التجريبية","تقييم الحفظ","تقييم المراجعة","المتوسط العام"];
+    return [p.num,p.name,p.mode==="juz"?"مراجعة جزء"+(p.juz?" - "+pn(p.juz):""):p.mode==="level"?"مراجعة مستوى"+(p.lvl?" ("+LN[p.lvl]+")":""):"حفظ",p.pres,p.exc,p.none,p.abs,r1(p.pg),p.first,p.last,p.rev,[...new Set(p.tests)].sort((a,b)=>a-b).map(pn).join("، "),avgTxt(p.gn),avgTxt(p.gr),avgTxt(p.gs)]});
+  const head=["الرقم","الطالب","المرحلة","حضور","منها عن بعد","حضور بدون إنجاز","غياب","صفحات جديدة","بداية الحفظ","نهاية الحفظ","مرات المراجعة","الاختبارات التجريبية","تقييم الحفظ","تقييم المراجعة","المتوسط العام"];
   rep={head,rows,det,days,R,kind:rk};
   $("#rTable").innerHTML=rows.length?`<table><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${typeof c==="number"?' class="n"':""}>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`:'<p class="note">لا يوجد طلاب</p>';
 }
