@@ -5,8 +5,8 @@ const H=window.__H;if(!H)return;
 const {SN,SA,SO,CW,LN,lr,esc,fmt,addD,ymd,weekStart,mean,gvNew,gvAll,wkStats,sDir,r1,toast,loadX}=H;
 const $=s=>document.querySelector(s);
 const WD=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
-/* بدايات الأجزاء الثلاثين (سورة، آية) */
-const JZ=[[1,1],[2,142],[2,253],[3,93],[4,24],[4,148],[5,82],[6,111],[7,88],[8,41],[9,93],[11,6],[12,53],[15,1],[17,1],[18,75],[21,1],[23,1],[25,21],[27,56],[29,46],[33,31],[36,28],[39,32],[41,47],[46,1],[51,31],[58,1],[67,1],[78,1]];
+/* الأجزاء كما في «مراجعة جزء» في التطبيق (PARTS): كل جزء سور كاملة، فيكتمل الجزء بإتمام آخر سورة منه */
+const JZ=H.PARTS.map(p=>({n:p[0],a:p[3],b:p[4]}));
 const N=6236,gid=(s,a)=>SO[s-1]+a;
 const sa=g=>{let s=1;while(SO[s]<g)s++;return [s,g-SO[s-1]]};
 const JPG=604/30;
@@ -17,7 +17,7 @@ function seqOf(dir){if(SQ[dir])return SQ[dir];
   const seq=new Int32Array(N),pos=new Int32Array(N+1),cum=new Float64Array(N+1);let k=0;
   for(let i=0;i<114;i++){const s=dir==="up"?i+1:114-i;for(let a=1;a<=SA[s-1];a++){const g=gid(s,a);seq[k]=g;pos[g]=k;cum[k+1]=cum[k]+(CW[g]-CW[g-1]);k++}}
   const lastOf=(g1,g2)=>{let m=0;for(let g=g1;g<=g2;g++)m=Math.max(m,pos[g]);return m};
-  const juz=JZ.map((st,j)=>lastOf(gid(st[0],st[1]),j<29?gid(JZ[j+1][0],JZ[j+1][1])-1:N));
+  const juz=JZ.map(z=>lastOf(SO[z.a-1]+1,SO[z.b]));
   const lvl=[0,1,2,3,4,5,6].map(l=>{if(!l)return -1;const [a,b]=lr(l);return lastOf(SO[a-1]+1,SO[b])});
   return SQ[dir]={seq,pos,cum,juz,lvl}}
 
@@ -63,7 +63,7 @@ function simulate(wk){
     S.juz.forEach((x,j)=>{if(!dJ[j]&&x>=p&&x+1<q)q=x+1});S.lvl.forEach((x,l)=>{if(l&&!dL[l]&&x>=p&&x+1<q)q=x+1});
     days.push({d,w,t:"mem",f:p,to:q,pg:cum[q]-cum[p]});p=q;
     const jz=[],lv=[];
-    S.juz.forEach((x,j)=>{if(!dJ[j]&&x<q){dJ[j]=true;jz.push(j+1)}});
+    S.juz.forEach((x,j)=>{if(!dJ[j]&&x<q){dJ[j]=true;jz.push(JZ[j].n)}});
     S.lvl.forEach((x,l)=>{if(l&&!dL[l]&&x<q){dL[l]=true;lv.push(l)}});
     jz.forEach(j=>ev.push({d,k:"juz",n:j}));lv.forEach(l=>ev.push({d,k:"lvl",n:l}));
     if(p>=gI){end=d;break}
