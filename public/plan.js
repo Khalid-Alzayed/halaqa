@@ -130,6 +130,19 @@ function planStatus(s,rs,at){const pl=s&&s.plan;if(!pl||!pl.start)return null;
   if(Math.abs(d)<=Math.max(.5,wk*.2))return {k:"on",txt:"على الخطة",d};
   return d>0?{k:"ahead",txt:"متقدم "+nf(d)+" ص (≈ "+dyT(dd)+")",d}:{k:"behind",txt:"متأخر "+nf(-d)+" ص (≈ "+dyT(dd)+")",d}}
 window.__planStatus=planStatus;
+/* للتسجيل اليومي: المطلوب في هذا اليوم، والحالة قبل تسميعه (أو بعده إن سُجّل) */
+window.__planToday=(s,date,rec)=>{const pl=s&&s.plan;if(!pl||!pl.start)return null;const x=runFor(pl);if(!x)return null;
+  const {r,B}=x,S=r.S,L=s.last||{},rs=[];
+  if(L.surah&&L.to)rs.push({surah:L.surah,surah2:L.surah,to:L.to,date:"0000",att:"حاضر"});
+  if(rec&&rec.surah)rs.push(rec);
+  const st=planStatus(s,rs,rec?date:addD(date,-1));
+  if(date<pl.start)return {st,txt:"تبدأ الخطة "+fmt(pl.start,{weekday:"long",day:"numeric",month:"long"})};
+  const se=B.sess.find(x=>x.d===date),h=(pl.hol||[]).find(x=>date>=x.a&&date<=x.b);
+  let exp=r.p0;for(const x of B.sess){if(x.d>date)break;if(x.pg)exp=x.to}
+  let act=r.p0;rs.forEach(e=>{const b=e.surah2||e.surah,t=Math.min(e.to,SA[b-1]);if(t>=1)act=Math.max(act,S.pos[gid(b,t)]+1)});
+  const txt=h?"إجازة: "+(h.n||"إجازة"):se?(se.pg?rt(S,se.f,se.to)+" · "+pgT(se.pg)+(se.rev?" + "+se.rev:""):se.rev||"مراجعة"):r.end&&date>r.end?"انتهت الخطة":"لا تسميع في الخطة هذا اليوم";
+  return {st,txt,rev:!!(se&&se.rev&&!se.pg),end:exp>act&&exp>0?sa(S.seq[exp-1]):null,endTxt:exp>act?rt(S,act,exp):""}};
+window.__openPlan=sid=>{open();src="halaqa";formFill();fromHalaqa(sid)};
 
 /* ——— تحليل الطالب ——— */
 function mkRule(a){
