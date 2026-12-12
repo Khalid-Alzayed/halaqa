@@ -290,6 +290,14 @@ td.n{text-align:center}
   .ring .rp{transition:none}
 }
 @media(max-width:420px){.logo{height:38px}.brand .ttl{display:none}footer button{font-size:14px;gap:6px}footer svg{width:18px;height:18px}}
+/* plan inside the daily register */
+.pcard{display:grid;gap:6px;padding:12px 14px;border-radius:12px;background:var(--goldSoft)}
+.pch{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute);font-weight:500}
+.pcard>b{color:var(--head);font-weight:700;font-size:16px;line-height:1.5;text-wrap:pretty}
+.pca{display:flex;flex-wrap:wrap;gap:6px}.pca .chip{min-height:38px;font-size:13px;background:var(--card)}
+.tag.pl-b{color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad)}.tag.pl-a,.tag.pl-o{color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri)}
+.pcard .tag{background:var(--card)}
+
 /* hifz plan */
 .pbody{padding:0;gap:16px;margin:0}.pbody>.grp:first-child{border-top:0;padding-top:4px}
 .pwd .chip{padding:0 12px;font-size:14px}
@@ -592,12 +600,18 @@ function summary0(e){
 }
 const tj=d=>d.juzs.filter(j=>d.mode==="level"?j>100:j<100);
 function cntTxt(){const d=draft;const ok=d.from>=1&&d.from<=SA[d.surah-1]&&d.to>=1&&d.to<=SA[d.surah2-1]&&(d.surah!==d.surah2||d.to>=d.from);return ok?cnt(d.surah,d.from,d.surah2,d.to)+" آية":"تحقق من الآيات"}
+/* خطة الحفظ داخل التسجيل اليومي */
+const planOf=s=>s.plan&&window.__planToday?window.__planToday(s,date,day[s.id]):null;
+const plCls=st=>st?({behind:"pl-b",ahead:"pl-a",on:"pl-o",done:"pl-a"})[st.k]||"":"";
+function planCard(s){const p=planOf(s);if(!p)return "";
+  return `<div class="pcard"><div class="pch"><span>خطة اليوم</span>${p.st?`<span class="tag ${plCls(p.st)}">${esc(p.st.txt)}</span>`:""}</div><b>${esc(p.txt)}</b>
+    <div class="pca">${p.end&&draft&&draft.mode==="hifz"&&!AWAY.includes(draft.att)?`<button class="chip" data-act="planfill" data-v="${p.end[0]}:${p.end[1]}">تعبئة الحفظ حتى موضع الخطة (${esc(SN[p.end[0]-1])} ${p.end[1]})</button>`:""}<button class="chip" data-act="planopen">عرض الخطة</button></div></div>`}
 function form(s){
   const d=draft,away=AWAY.includes(d.att);let k=0;
   const grp=(t,c)=>`<section class="grp"><h3 class="gh"><span class="gn">${++k}</span>${t}</h3>${c}</section>`;
   const yn=(k,q)=>`<div><div class="lbl">${q}</div><div class="seg"><button data-act="yn" data-k="${k}" data-v="1" aria-pressed="${!!d[k]}">نعم</button><button data-act="yn" data-k="${k}" data-v="0" aria-pressed="${!d[k]}">لا</button></div></div>`;
   const gch=(k,lbl)=>`<div><div class="lbl">${lbl}</div><div class="chips">${GR.map(g=>`<button class="chip" data-act="grade" data-k="${k}" data-v="${g}" aria-pressed="${d[k]===g}">${g}</button>`).join("")}</div></div>`;
-  let h=`<div class="seg s3">${Object.keys(MODE).map(k=>`<button data-act="mode" data-v="${k}" aria-pressed="${d.mode===k}">${MODE[k]}</button>`).join("")}</div>`;
+  let h=planCard(s)+`<div class="seg s3">${Object.keys(MODE).map(k=>`<button data-act="mode" data-v="${k}" aria-pressed="${d.mode===k}">${MODE[k]}</button>`).join("")}</div>`;
   h+=grp("الحضور",`<div class="chips">${ATT.map(a=>`<button class="chip${AWAY.includes(a)?" b":""}" data-act="att" data-v="${a}" aria-pressed="${d.att===a}">${a}</button>`).join("")}</div>`);
   if(!away){
     if(d.mode==="hifz"){let c=yn("didNew","هل حفظ جديد؟");
@@ -639,7 +653,7 @@ function render(){
   if(!db){$("#list").innerHTML=`<div class="empty"><b>الحفظ غير متاح هنا</b>افتح الصفحة من رابطها على claude.ai وأنت مسجل الدخول.</div>`;return}
   if(!students.length){$("#list").innerHTML=`<div class="empty"><b>ابدأ بإضافة الطلاب</b>اضغط «الطلاب» تحت وألصق الأسماء، اسم في كل سطر.</div>`;return}
   $("#list").innerHTML='<div class="roster">'+students.map((s,i)=>{const e=day[s.id],on=open===s.id,away=e&&AWAY.includes(e.att);
-    return `<section class="st${on?" on":""}${e?" done":""}${away?" abs":""}" id="s-${esc(s.id)}"><button class="sh" data-act="open" data-id="${esc(s.id)}"><span class="dot">${e?(away?"✕":"✓"):i+1}</span><span class="nm"><b>${esc(s.name)}${s.num?`<span class="num">رقم ${esc(s.num)}</span>`:""}</b><small>${e?esc(summary(e)):"لم يُسجّل"}</small></span>${(on?draft.mode:s.mode)&&(on?draft.mode:s.mode)!=="hifz"?`<span class="tag">${({juz:"جزء",level:"مستوى"})[on?draft.mode:s.mode]}</span>`:""}</button>${on&&!DESK.matches?form(s):""}</section>`}).join("")+'</div>'
+    return `<section class="st${on?" on":""}${e?" done":""}${away?" abs":""}" id="s-${esc(s.id)}"><button class="sh" data-act="open" data-id="${esc(s.id)}"><span class="dot">${e?(away?"✕":"✓"):i+1}</span><span class="nm"><b>${esc(s.name)}${s.num?`<span class="num">رقم ${esc(s.num)}</span>`:""}</b><small>${e?esc(summary(e)):"لم يُسجّل"}</small></span>${s.plan?(p=>p&&p.st?`<span class="tag ${plCls(p.st)}">${esc(p.st.k==="on"?"على الخطة":p.st.k==="behind"?"متأخر":p.st.k==="ahead"?"متقدم":p.st.k==="done"?"أتمّ":"خطة")}</span>`:"")(planOf(s)):""}${(on?draft.mode:s.mode)&&(on?draft.mode:s.mode)!=="hifz"?`<span class="tag">${({juz:"جزء",level:"مستوى"})[on?draft.mode:s.mode]}</span>`:""}</button>${on&&!DESK.matches?form(s):""}</section>`}).join("")+'</div>'
     +(n&&canW?`<button class="ghost" id="clrAll" style="width:100%;margin-top:8px">${confirmDel==="all"?"تأكيد حذف كل تسجيلات هذا اليوم ("+n+")":"حذف كل تسجيلات هذا اليوم"}</button>`:"");
   if(DESK.matches)$("#pane").innerHTML=paneHTML(n);
 }
@@ -696,6 +710,8 @@ $("#work").addEventListener("click",async ev=>{
   if(a==="jz"){const j=+v;draft.juzs=draft.juzs.includes(j)?draft.juzs.filter(x=>x!==j):[...draft.juzs,j];err="";render();return}
   if(a==="yn"){draft[b.dataset.k]=v==="1";err="";render();return}
   if(a==="hist"){showHist(open);return}
+  if(a==="planopen"){window.__openPlan&&window.__openPlan(open);return}
+  if(a==="planfill"){const [su,ay]=v.split(":").map(Number);draft.didNew=true;draft.surah2=su;draft.to=ay;err="";render();return}
   if(a==="save")save();if(a==="clear")clearE();
 });
 $("#work").addEventListener("input",ev=>{if(ev.target.dataset.note&&draft){draft.note=ev.target.value;return}const f=ev.target.dataset.f;if(!f||!draft)return;const v=parseInt(ev.target.value,10);
