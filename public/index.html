@@ -782,6 +782,24 @@ function sProg(s){const L=s.last||{};
   if(s.mode==="level")return "مراجعة مستوى"+(L.lvl?": "+LN[L.lvl]:"");
   if(s.mode==="juz")return "مراجعة جزء"+(L.juz?": "+pn(L.juz):"");
   return L.surah?"الحفظ: وصل إلى "+SN[L.surah-1]+" "+(L.to||""):"الحفظ: لم يُسجّل موضع بعد"}
+/* weekly breakdown of one student's records: every week from the first record to the last, empty weeks included */
+function wkStats(rs){if(!rs.length)return null;const W={};
+  rs.forEach(e=>{const k=weekStart(e.date),w=W[k]=W[k]||{k,pres:0,abs:0,hz:0,pg:0,ay:0,rev:0,gs:[]};
+    if(AWAY.includes(e.att)){w.abs++;return}
+    if(e.att==="حاضر"||REM(e.att))w.pres++;
+    if(e.surah){const b=e.surah2||e.surah;w.pg+=spg(e.surah,e.from,b,e.to);w.ay+=cnt(e.surah,e.from,b,e.to);w.hz++}
+    if(e.rFrom||(e.juzs&&e.juzs.length))w.rev++;
+    w.gs.push(...gvAll(e))});
+  const a=weekStart(rs[rs.length-1].date),z=weekStart(rs[0].date),L=[];
+  for(let k=a;k<=z;k=addD(k,7))L.push(W[k]||{k,pres:0,abs:0,hz:0,pg:0,ay:0,rev:0,gs:[]});
+  const sum=f=>L.reduce((x,w)=>x+w[f],0),pg=sum("pg"),ay=sum("ay"),hz=sum("hz"),pres=sum("pres"),abs=sum("abs"),n=L.length;
+  const cur=weekStart(ymd(new Date())),n4=Math.max(1,Math.min(4,Math.round((new Date(cur)-new Date(a))/6048e5)+1));
+  let pg4=0;for(let i=0;i<n4;i++)pg4+=(W[addD(cur,-7*i)]||{pg:0}).pg;
+  const best=L.reduce((b,w)=>w.pg>b.pg?w:b,L[0]);
+  return {L,n,act:L.filter(w=>w.pres).length,pg,avg:pg/n,avgAy:ay/n,per:hz?pg/hz:0,avg4:pg4/n4,n4,best:best.pg?best:null,rate:pres+abs?pres/(pres+abs):0}}
+const wkLbl=k=>fmt(k,{day:"numeric",month:"short",year:"numeric"});
+const etaTxt=s=>{const w=s.wk;if(!w||!w.avg||s.mode!=="hifz"||!s.cv)return "";const n=Math.ceil((604-s.cv)/w.avg);
+  return n<=0?"":"≈ "+n+" أسبوع"+(n>52?" (≈ "+(n/52).toFixed(1)+" سنة)":"")};
 async function loadDir(){
   $("#sList").innerHTML='<li style="border:0"><p class="note">جاري التحميل…</p></li>';
   try{const [qs,qr]=await Promise.all([db.collection("students").get(),db.collection("recs").get()]);
@@ -790,7 +808,7 @@ async function loadDir(){
       const gs=rs.flatMap(gvAll),avg=mean(gs),gn=rs.map(gvNew).filter(Boolean),gr=rs.map(gvRev).filter(Boolean);
       let pg=0,pres=0,abs=0,exc=0,none=0;rs.forEach(e=>{if(e.att==="حاضر"||REM(e.att)){pres++;if(REM(e.att))exc++;if(!e.surah&&!e.rFrom&&!(e.juzs&&e.juzs.length))none++}if(e.att==="غائب")abs++;
         if(e.surah&&!AWAY.includes(e.att))pg+=spg(e.surah,e.from,e.surah2||e.surah,e.to)});
-      return {...s,rs,avg,nr:gs.length,gs,gn,gr,pg:r1(pg),pres,abs,exc,none,cv:cov(s,rs)}});
+      return {...s,rs,avg,nr:gs.length,gs,gn,gr,pg:r1(pg),pres,abs,exc,none,cv:cov(s,rs),wk:wkStats(rs)}});
     renderDir()}catch(x){$("#sList").innerHTML='<li style="border:0"><p class="err">تعذّر تحميل البيانات</p></li>'}
 }
 function dirList(){const q=$("#sQ").value.trim();
@@ -810,7 +828,12 @@ function renderDir(){
         <dt>تقييم المراجعة</dt><dd>${s.gr.length?esc(GR[5-Math.round(mean(s.gr))])+" ("+mean(s.gr).toFixed(2)+"، "+s.gr.length+")":"—"}</dd>
         <dt>الحضور</dt><dd>${s.pres} حاضر${s.exc||s.none?" (منها "+[s.exc?s.exc+" عن بعد":"",s.none?s.none+" بدون إنجاز":""].filter(Boolean).join("، ")+")":""} · ${s.abs} غائب</dd>
         <dt>موضعه في الحفظ</dt><dd>${s.cv?"≈ "+s.cv+" صفحة ("+(s.cv/604*100).toFixed(1)+"% من القرآن)"+(sDir(s)==="up"?" من البقرة":" من الناس"):"لم يُسجّل موضع بعد"}</dd>
-        <dt>حفظ جديد مسجّل</dt><dd>${s.pg} صفحة</dd>${mv?`<dt>التنقلات</dt><dd>${mv}</dd>`:""}</dl>
+        <dt>حفظ جديد مسجّل</dt><dd>${s.pg} صفحة</dd>${s.wk?`
+        <dt>متوسط الحفظ الأسبوعي</dt><dd>${r1(s.wk.avg)} صفحة (${r1(s.wk.avgAy)} آية) · على ${s.wk.n} أسبوع</dd>
+        <dt>آخر ${s.wk.n4===1?"أسبوع":s.wk.n4+" أسابيع"}</dt><dd>${r1(s.wk.avg4)} صفحة أسبوعياً${s.wk.avg?(s.wk.avg4>s.wk.avg*1.1?" ↑ أعلى من معدله":s.wk.avg4<s.wk.avg*0.9?" ↓ أقل من معدله":" — قريب من معدله"):""}</dd>
+        <dt>متوسط الحصة</dt><dd>${s.wk.per?r1(s.wk.per)+" صفحة لكل حصة حفظ":"—"}</dd>
+        <dt>أفضل أسبوع</dt><dd>${s.wk.best?r1(s.wk.best.pg)+" صفحة — أسبوع "+esc(wkLbl(s.wk.best.k)):"—"}</dd>
+        <dt>نسبة الحضور</dt><dd>${Math.round(s.wk.rate*100)}% · حضر في ${s.wk.act} من ${s.wk.n} أسبوع</dd>${etaTxt(s)?`<dt>إتمام القرآن بهذا المعدل</dt><dd>${etaTxt(s)}</dd>`:""}`:""}${mv?`<dt>التنقلات</dt><dd>${mv}</dd>`:""}</dl>
         <div class="more"><button class="chip" data-xls="${esc(s.id)}" style="width:100%;margin-bottom:10px">تقرير Excel شامل لهذا الطالب</button><div class="lbl">السجل (${s.rs.length})</div>${s.rs.length?`<ul class="hist">${rs.map(e=>`<li><b>${esc(fmt(e.date,{weekday:"short",day:"numeric",month:"short",year:"numeric"}))}</b><small>حلقة ${esc((teachers[e.hid]||{}).name||"؟")} · ${esc(summary(e))}</small></li>`).join("")}</ul>${s.rs.length>10&&sFull!==s.id?`<button class="chip" data-full="${esc(s.id)}" style="width:100%;margin-top:8px">عرض السجل كاملاً</button>`:""}`:'<p class="note">لا توجد تسجيلات</p>'}</div>`}
     return h+"</li>"}).join("")||'<li style="border:0"><p class="note">لا يوجد طلاب</p></li>';
 }
@@ -818,8 +841,8 @@ const fnSafe=t=>String(t).replace(/[\\/:*?"<>|.]/g,"").trim();
 const REC_HEAD=["التاريخ","اليوم","الرقم","الطالب","الحلقة","المرحلة","الحضور","الحفظ","المراجعة","تقييم الحفظ","تقييم المراجعة","ملاحظات"];
 const recRow=(s,e)=>[e.date,fmt(e.date,{weekday:"long"}),s.num||"",s.name,tName(e.hid),...recCols(e)];
 const avgCell=a=>a.length?GR[5-Math.round(mean(a))]+" ("+mean(a).toFixed(2)+")":"";
-const SUM_HEAD=["الرقم","الطالب","الحلقة الحالية","المرحلة","موضعه في الحفظ (صفحة)","النسبة من القرآن","المتوسط العام","تقييم الحفظ","تقييم المراجعة","عدد التقييمات","حاضر","منها عن بعد","منها بدون إنجاز","غائب","حفظ جديد مسجّل (صفحة)","عدد التنقلات","أول تسجيل","آخر تسجيل"];
-const sumRow=s=>[s.num||"",s.name,tName(s.hid),sProg(s),s.cv||0,s.cv?+(s.cv/604*100).toFixed(1):0,avgCell(s.gs),avgCell(s.gn),avgCell(s.gr),s.gs.length,s.pres,s.exc,s.none,s.abs,s.pg,(s.moves||[]).length,s.rs.length?s.rs[s.rs.length-1].date:"",s.rs.length?s.rs[0].date:""];
+const SUM_HEAD=["الرقم","الطالب","الحلقة الحالية","المرحلة","موضعه في الحفظ (صفحة)","النسبة من القرآن","المتوسط العام","تقييم الحفظ","تقييم المراجعة","عدد التقييمات","حاضر","منها عن بعد","منها بدون إنجاز","غائب","حفظ جديد مسجّل (صفحة)","متوسط الحفظ الأسبوعي (صفحة)","متوسط الحفظ الأسبوعي (آية)","متوسط آخر 4 أسابيع (صفحة)","متوسط الحصة (صفحة)","أفضل أسبوع (صفحة)","أفضل أسبوع (يبدأ)","نسبة الحضور %","أسابيع حضر فيها","عدد الأسابيع","إتمام القرآن بهذا المعدل","عدد التنقلات","أول تسجيل","آخر تسجيل"];
+const sumRow=s=>[s.num||"",s.name,tName(s.hid),sProg(s),s.cv||0,s.cv?+(s.cv/604*100).toFixed(1):0,avgCell(s.gs),avgCell(s.gn),avgCell(s.gr),s.gs.length,s.pres,s.exc,s.none,s.abs,s.pg,...(s.wk?[r1(s.wk.avg),r1(s.wk.avgAy),r1(s.wk.avg4),r1(s.wk.per),s.wk.best?r1(s.wk.best.pg):0,s.wk.best?s.wk.best.k:"",Math.round(s.wk.rate*100),s.wk.act,s.wk.n,etaTxt(s)]:[0,0,0,0,0,"",0,0,0,""]),(s.moves||[]).length,s.rs.length?s.rs[s.rs.length-1].date:"",s.rs.length?s.rs[0].date:""];
 const MOVE_HEAD=["الرقم","الطالب","التاريخ","من حلقة","إلى حلقة"];
 const moveRows=s=>(Array.isArray(s.moves)?s.moves:[]).map(m=>[s.num||"",s.name,m.at,tName(m.from),tName(m.to)]);
 async function saveBook(sheets,filename){
@@ -832,16 +855,18 @@ async function saveBook(sheets,filename){
   try{await dl.save({filename,data:new Uint8Array(X.write(wb,{bookType:"xlsx",type:"array"}))});toast("تم التنزيل")}
   catch(x){if(x&&x.code!=="declined")$("#sErr").textContent="تعذّر التنزيل"}
 }
-const RC=[12,10,7,22,16,14,16,20,32,12,12,40],SC=[7,22,16,30,12,10,16,16,16,10,8,12,8,8,14,10,12,12];
+const RC=[12,10,7,22,16,14,16,20,32,12,12,40],SC=[7,22,16,30,12,10,16,16,16,10,8,12,8,8,14,14,14,14,12,12,12,10,10,10,22,10,12,12];
 function xlsAll(){const L=dirList().filter(s=>s.rs.length);if(!L.length){toast("لا توجد تسجيلات لأي طالب");return}
   const recs=[];L.forEach(s=>s.rs.forEach(e=>recs.push(recRow(s,e))));recs.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:(a[2]-b[2]));
   const mv=L.flatMap(moveRows);
   saveBook([["ملخص الطلاب",[["تقرير شامل لجميع الطلاب — "+ymd(new Date())],[],SUM_HEAD,...L.map(sumRow)],SC],
     ["كل التسجيلات",[REC_HEAD,...recs],RC],...(mv.length?[["التنقلات",[MOVE_HEAD,...mv],[7,22,12,18,18]]]:[])],
     "تقرير-شامل-جميع-الطلاب-"+ymd(new Date())+".xlsx")}
+const WK_HEAD=["الأسبوع (يبدأ الأحد)","حضور","غياب","حصص حفظ","حفظ (صفحة)","حفظ (آية)","حصص مراجعة","متوسط التقييم"];
 function xlsOne(id){const s=SD.find(x=>x.id===id);if(!s)return;const v=sumRow(s);
   saveBook([["الملخص",[["تقرير شامل للطالب "+s.name],[],...SUM_HEAD.map((h,i)=>[h,v[i]])],[24,40]],
-    ["السجل",[REC_HEAD,...[...s.rs].reverse().map(e=>recRow(s,e))],RC],...(moveRows(s).length?[["التنقلات",[MOVE_HEAD,...moveRows(s)],[7,22,12,18,18]]]:[])],
+    ["السجل",[REC_HEAD,...[...s.rs].reverse().map(e=>recRow(s,e))],RC],
+    ...(s.wk?[["أسبوعياً",[WK_HEAD,...s.wk.L.map(w=>[w.k,w.pres,w.abs,w.hz,r1(w.pg),w.ay,w.rev,avgCell(w.gs)]),[],["المتوسط الأسبوعي","","","",r1(s.wk.avg),r1(s.wk.avgAy)]],[14,8,8,10,12,10,12,18]]]:[]),...(moveRows(s).length?[["التنقلات",[MOVE_HEAD,...moveRows(s)],[7,22,12,18,18]]]:[])],
     "تقرير-شامل-"+fnSafe(s.name)+"-رقم-"+(s.num||"")+".xlsx")}
 $("#sXls").onclick=xlsAll;
 $("#dirB").onclick=()=>{if(!db)return;$("#ovS").classList.add("show");loadDir()};
