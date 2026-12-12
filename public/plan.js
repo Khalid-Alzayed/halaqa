@@ -25,11 +25,13 @@ function seqOf(dir){if(SQ[dir])return SQ[dir];
 const KEY="halaqa-plan";
 const today=ymd(new Date());
 const D0={dir:"down",sS:114,sA:1,name:"",start:addD(today,1),goalN:5,goalU:"juz",deadline:addD(today,366),pace:5,paceU:"week",
-  mem:[1,1,1,1,1,1,1],cls:[1,0,1,1,0,0,0],hol:[],bJ:7,bL:14,pre:0};
+  mem:[1,1,1,1,1,1,1],cls:[1,0,1,1,0,0,0],hol:[],bJ:7,bL:14,pre:0,note:""};
+const PK=Object.keys(D0);
+const pick=o=>{const x={};PK.forEach(k=>{if(o[k]!==undefined)x[k]=o[k]});return x};
 let P={...D0};
 try{const s=JSON.parse(localStorage.getItem(KEY)||"{}");for(const k of ["mem","cls","hol","bJ","bL"])if(s[k]!==undefined)P[k]=s[k]}catch(e){}
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify({mem:P.mem,cls:P.cls,hol:P.hol,bJ:P.bJ,bL:P.bL}))}catch(e){}};
-let src="halaqa",an=null,rule=null,res=null,anErr="";
+let src="halaqa",an=null,rule=null,res=null,anErr="",selSid="",editSid=null,curRecs=null,toSid="",delSure=false;
 
 const memCount=()=>P.mem.filter(Boolean).length;
 const weekly=()=>P.paceU==="week"?+P.pace:+P.pace*memCount();
@@ -110,6 +112,25 @@ function build(r){
   return {sess,rows,S}}
 const sessTxt=(S,s)=>!s?"":s.pg?rt(S,s.f,s.to)+" · "+nf(s.pg)+"\u00a0ص"+(s.rev?" + "+s.rev:""):s.rev?s.rev:"مراجعة";
 
+/* ——— متابعة خطة معتمدة ——— */
+const RC=new Map();
+function runFor(pl){const key=JSON.stringify(pick(pl));if(RC.has(key))return RC.get(key);
+  const save=P;P={...D0,...pick(pl)};let out=null;try{const r=simulate(weekly());if(!r.err)out={r,B:build(r)}}finally{P=save}
+  if(RC.size>50)RC.clear();RC.set(key,out);return out}
+/* أين يُفترض أن يكون الطالب (آخر حصة حتى التاريخ) مقارنة بأبعد موضع سجّله فعلاً */
+function planStatus(s,rs,at){const pl=s&&s.plan;if(!pl||!pl.start)return null;
+  if(at<pl.start)return {k:"wait",txt:"تبدأ "+fmt(pl.start,{day:"numeric",month:"short"})};
+  const x=runFor(pl);if(!x)return null;const {r,B}=x,S=r.S;
+  let exp=r.p0;for(const se of B.sess){if(se.d>at)break;if(se.pg)exp=se.to}
+  let act=-1;(rs||[]).forEach(e=>{if(!e.surah||e.date>at||H.AWAY.includes(e.att))return;const b=e.surah2||e.surah,t=Math.min(e.to,SA[b-1]);if(!(t>=1))return;act=Math.max(act,S.pos[gid(b,t)]+1)});
+  if(act<0)act=r.p0;
+  const mc=Math.max(1,(pl.mem||[]).filter(Boolean).length),wk=pl.paceU==="day"?+pl.pace*mc:+pl.pace,daily=wk/mc;
+  if(act>=r.gI)return {k:"done",txt:"أتمّ الخطة"};
+  const d=S.cum[act]-S.cum[exp],dd=Math.max(1,Math.round(Math.abs(d)/daily));
+  if(Math.abs(d)<=Math.max(.5,wk*.2))return {k:"on",txt:"على الخطة",d};
+  return d>0?{k:"ahead",txt:"متقدم "+nf(d)+" ص (≈ "+dyT(dd)+")",d}:{k:"behind",txt:"متأخر "+nf(-d)+" ص (≈ "+dyT(dd)+")",d}}
+window.__planStatus=planStatus;
+
 /* ——— تحليل الطالب ——— */
 function mkRule(a){
   const base=a.avg4>0?a.avg4:a.avgW,g=a.gNew||a.gAll;
@@ -126,14 +147,17 @@ function applyAn(a){an=a;rule=mkRule(a);
   if(a.next){P.sS=a.next[0];P.sA=a.next[1]}
   if(rule.pace){P.pace=rule.pace;P.paceU="week"}
   P.bJ=Math.round(7*rule.bm);P.bL=Math.round(14*rule.bm);P.pre=rule.pre;
+  P.note=rule.pace?rule.from+" "+nf(rule.base)+" صفحة، "+rule.why:"";
+  if(a.src==="excel"){const m=H.students.find(x=>a.num&&String(x.num)===String(a.num))||H.students.find(x=>x.name===a.name);toSid=m?m.id:""}
   const rem=seqOf(P.dir),done=a.next?rem.cum[rem.pos[gid(a.next[0],a.next[1])]]:0;
   if(goalPages()>rem.cum[N]-done)P.goalN=P.goalU==="juz"?Math.max(1,Math.floor((rem.cum[N]-done)/JPG)):Math.floor(rem.cum[N]-done);
   formFill();calc()}
 function nextAfter(dir,s,a){const S=seqOf(dir),k=S.pos[gid(s,a)]+1;return k>=N?null:sa(S.seq[k])}
-async function fromHalaqa(id){
-  const s=H.students.find(x=>x.id===id);if(!s)return;anErr="";an=null;rAn("جاري التحليل…");
+async function fromHalaqa(id,fresh){
+  const s=H.students.find(x=>x.id===id);if(!s)return;anErr="";an=null;rule=null;selSid=toSid=id;delSure=false;editSid=s.plan?id:null;rAn("جاري التحليل…");
   try{const q=await H.db.collection("recs").where("sid","==",id).get();
-    const rs=q.docs.map(x=>x.data()).sort((a,b)=>a.date<b.date?1:-1),wk=wkStats(rs);
+    const rs=q.docs.map(x=>x.data()).sort((a,b)=>a.date<b.date?1:-1),wk=wkStats(rs);curRecs={id,rs};
+    if(s.plan&&!fresh){P={...P,...pick(s.plan)};formFill();calc();return}
     const gn=rs.map(gvNew).filter(Boolean),ga=rs.flatMap(gvAll),dir=sDir(s),L=s.last||{};
     applyAn({src:"halaqa",name:s.name,num:s.num||"",dir,last:L.surah&&L.to?[L.surah,L.to]:null,next:L.surah&&L.to?nextAfter(dir,L.surah,L.to):null,
       avgW:wk?wk.avg:0,avg4:wk?wk.avg4:0,n4:wk?wk.n4:0,per:wk?wk.per:0,weeks:wk?wk.n:0,gNew:gn.length?mean(gn):0,gAll:ga.length?mean(ga):0,att:wk?Math.round(wk.rate*100):null,rate:rs.length})}
@@ -191,13 +215,16 @@ function formFill(){const b=$("#pBody");if(!b.firstChild)return;
   b.querySelectorAll("#pSrc button").forEach(e=>e.setAttribute("aria-pressed",e.dataset.src===src));
   rSrc();rAn()}
 function rSrc(){const x=$("#pSrcBox");
-  if(src==="halaqa")x.innerHTML=H.students.length?`<select id="pStu"><option value="">اختر طالباً من الحلقة المعروضة…</option>${H.students.map(s=>`<option value="${esc(s.id)}"${an&&an.src==="halaqa"&&an.name===s.name?" selected":""}>${esc(s.name)}${s.num?" — رقم "+esc(s.num):""}</option>`).join("")}</select>`:'<p class="note" style="padding:0;text-align:start">لا يوجد طلاب في الحلقة المعروضة</p>';
+  if(src==="halaqa")x.innerHTML=H.students.length?`<select id="pStu"><option value="">اختر طالباً من الحلقة المعروضة…</option>${H.students.map(s=>`<option value="${esc(s.id)}"${selSid===s.id?" selected":""}>${esc(s.name)}${s.num?" — رقم "+esc(s.num):""}${s.plan?" · لديه خطة":""}</option>`).join("")}</select>`:'<p class="note" style="padding:0;text-align:start">لا يوجد طلاب في الحلقة المعروضة</p>';
   else if(src==="excel")x.innerHTML=`<button class="ghost full" id="pXbtn" style="color:var(--pri)">${an&&an.src==="excel"?"اختيار ملف آخر":"اختر تقرير Excel الفردي للطالب"}</button><input type="file" id="pXf" accept=".xlsx,.xls" hidden><span class="mini" style="text-align:start">من «كل الطلاب» ← الطالب ← «تقرير Excel شامل لهذا الطالب»</span>`;
   else x.innerHTML='<span class="mini" style="text-align:start;font-size:13px">حدّد نقطة البداية والمقدار بنفسك في الخطوات التالية.</span>'}
 function rAn(msg){const x=$("#pAn");if(!x)return;
   if(msg){x.innerHTML=`<p class="note" style="padding:4px 0;text-align:start">${msg}</p>`;return}
   if(anErr){x.innerHTML=`<p class="err">${esc(anErr)}</p>`;return}
-  if(!an||src==="manual"){x.innerHTML="";return}
+  const ps=editSid&&src==="halaqa"&&H.students.find(s=>s.id===editSid);
+  const banner=ps&&ps.plan?`<div class="find"><b>${an?"خطة جديدة من سجله — ستحلّ محل الخطة المعتمدة عند الحفظ":"خطة معتمدة"}</b>${an?"":` منذ ${esc(fmt(ymd(new Date(ps.plan.t||Date.now())),{day:"numeric",month:"long",year:"numeric"}))} · بدأت ${esc(fmt(ps.plan.start,{day:"numeric",month:"long"}))}`}${!an&&curRecs&&curRecs.id===ps.id?(st=>st?` · اليوم: <b class="${st.k==="behind"?"plate":"pok"}">${esc(st.txt)}</b>`:"")(planStatus(ps,curRecs.rs,today)):""}<br><span style="color:var(--mute)">${an?"أو ارجع للخطة المعتمدة بدون حفظ.":"عدّل القيم أدناه ثم اضغط «حفظ التعديلات» في الأسفل."}</span></div>
+    <div class="row2 mt8">${an?`<button class="ghost" data-pa="back" style="color:var(--pri)">الرجوع للخطة المعتمدة</button>`:`<button class="ghost" data-pa="new" style="color:var(--pri)">خطة جديدة من سجله</button>`}<button class="ghost" data-pa="del">${delSure?"تأكيد حذف الخطة":"حذف الخطة"}</button></div>`:"";
+  if(!an||src==="manual"){x.innerHTML=banner;return}
   const a=an,R=rule,g=v=>v?H.GR[5-Math.round(v)]+" ("+v.toFixed(2)+")":"—";
   x.innerHTML=`<dl class="kv pkv"><dt>موضعه</dt><dd>${a.last?"وصل إلى "+esc(SN[a.last[0]-1])+" "+a.last[1]+(a.dir==="up"?" (من البقرة)":" (من الناس)"):"لم يُسجّل موضع — حدّده في الخطوة 2"}</dd>
     <dt>متوسط الحفظ الأسبوعي</dt><dd>${a.avgW?nf(a.avgW)+" ص"+(a.weeks?" على "+wkT(a.weeks):""):"—"}</dd>
@@ -205,7 +232,7 @@ function rAn(msg){const x=$("#pAn");if(!x)return;
     <dt>متوسط الحصة</dt><dd>${a.per?nf(a.per)+" ص":"—"}</dd>
     <dt>تقييم الحفظ</dt><dd>${g(a.gNew)}${a.gAll?" · العام "+g(a.gAll):""}</dd>
     <dt>نسبة الحضور</dt><dd>${a.att==null?"—":a.att+"%"}</dd></dl>
-    <div class="find">${R.pace?`<b>الوتيرة المقترحة: ${pgT(R.pace)} أسبوعياً</b> — من ${R.from} (${nf(R.base)} ص)، ${esc(R.why)}.`:`<b>لا توجد بيانات حفظ كافية</b> لاقتراح وتيرة؛ حدّد المقدار في الخطوة 4.`}${R.bm>1||R.pre?" طُبّق ذلك على الهوامش أدناه.":""} <span style="color:var(--mute)">كل القيم قابلة للتعديل.</span></div>`}
+    <div class="find">${R.pace?`<b>الوتيرة المقترحة: ${pgT(R.pace)} أسبوعياً</b> — من ${R.from} (${nf(R.base)} ص)، ${esc(R.why)}.`:`<b>لا توجد بيانات حفظ كافية</b> لاقتراح وتيرة؛ حدّد المقدار في الخطوة 4.`}${R.bm>1||R.pre?" طُبّق ذلك على الهوامش أدناه.":""} <span style="color:var(--mute)">كل القيم قابلة للتعديل.</span></div>`+(banner?`<div class="mt8">${banner}</div>`:"")}
 
 let tm=null;const calc=()=>{clearTimeout(tm);tm=setTimeout(calcNow,120)};
 function calcNow(){const x=$("#pRes");if(!x)return;
@@ -224,8 +251,23 @@ function calcNow(){const x=$("#pRes");if(!x)return;
   <dt>المراجعة</dt><dd>${dyT(bufN)} هوامش مراجعة · يكتمل ${jzT(r.ev.filter(e=>e.k==="juz").length)}</dd></dl>
   <div class="scroll" style="max-height:52vh"><table class="ptab"><thead><tr><th>الأسبوع</th><th>الحفظ الجديد</th><th>ص</th>${cols.map(i=>`<th>تسميع ${WD[i]}</th>`).join("")}<th>ملاحظات</th></tr></thead>
   <tbody>${B.rows.map(w=>`<tr class="${w.kind}"><td>${esc(fmt(w.k,{day:"numeric",month:"short"}))}</td><td>${w.f>=0?esc(rt(S,w.f,w.to)):"—"}</td><td class="n">${w.pg?nf(w.pg):""}</td>${cols.map(i=>`<td>${esc(sessTxt(S,w.ss[i]))}</td>`).join("")}<td>${esc(w.notes.join(" · "))}</td></tr>`).join("")}</tbody></table></div>
+  ${saveHTML()}
   <button class="go full mt14" id="pPdf">تصدير الخطة PDF</button>
   <p class="mini" style="margin-top:6px">تُفتح نافذة الطباعة: اختر «حفظ كـ PDF». الصفحة أفقية A4.</p>`}
+
+function saveHTML(){if(!H.students.length)return "";const t=H.students.find(s=>s.id===toSid);
+  const lab=!t?"اعتماد الخطة":t.plan?(t.id===editSid?"حفظ التعديلات":"استبدال خطته الحالية"):"اعتماد الخطة";
+  return `<div class="psave mt14"><div class="lbl">ربط الخطة بطالب لمتابعتها في التقارير</div><div class="mvrow"><select id="pTo"><option value="">اختر الطالب…</option>${H.students.map(s=>`<option value="${esc(s.id)}"${s.id===toSid?" selected":""}>${esc(s.name)}${s.num?" — رقم "+esc(s.num):""}${s.plan?" · لديه خطة":""}</option>`).join("")}</select><button class="go" id="pSave" style="padding:0 18px;min-height:46px;font-size:15px"${t?"":" disabled"}>${lab}</button></div>${t&&t.plan&&t.id!==editSid?'<span class="mini" style="text-align:start;color:var(--bad)">لهذا الطالب خطة معتمدة وستُستبدل.</span>':""}</div>`}
+async function savePlan(){const t=H.students.find(s=>s.id===toSid);if(!t||!res)return;
+  const plan={...pick(P),name:P.name||t.name,t:Date.now(),end:res.r.end||""};
+  try{await H.db.doc("students/"+t.id).update({plan,hid:t.hid});editSid=selSid=t.id;an=null;rule=null;src="halaqa";delSure=false;t.plan=plan;
+    curRecs=curRecs&&curRecs.id===t.id?curRecs:null;toast("اعتُمدت الخطة لـ "+t.name);formFill();calc();
+    if(!curRecs)H.db.collection("recs").where("sid","==",t.id).get().then(q=>{curRecs={id:t.id,rs:q.docs.map(x=>x.data())};rAn()}).catch(()=>{})}
+  catch(x){toast("تعذّر الحفظ — هل هذه حلقتك؟")}}
+async function delPlan(){const t=H.students.find(s=>s.id===editSid);if(!t)return;
+  if(!delSure){delSure=true;rAn();return}
+  try{await H.db.doc("students/"+t.id).update({plan:null,hid:t.hid});t.plan=null;editSid=null;delSure=false;an=null;toast("حُذفت خطة "+t.name);formFill();calc()}
+  catch(x){toast("تعذّر الحذف")}}
 
 /* ——— ملف PDF (عبر الطباعة لضمان تشكيل العربية) ——— */
 function printPlan(){if(!res)return;const {r,B,wk}=res,S=r.S;
@@ -244,7 +286,7 @@ function printPlan(){if(!res)return;const {r,B,wk}=res,S=r.S;
     ${cell("الأيام","الحفظ: "+(off.length?"كل الأيام عدا "+off.join(" و"):"كل الأيام")+"<br><span>الحصص: "+WD.filter((_,i)=>P.cls[i]).join("، ")+"</span>")}
     ${cell("الإنجاز المتوقع",(r.end?esc(dL(r.end,{day:"numeric",month:"long",year:"numeric"})):"—")+(P.deadline?`<br><span class="${late>0?"bad":""}">الموعد: ${esc(dL(P.deadline,{day:"numeric",month:"long",year:"numeric"}))}${late>0?" (متأخر)":""}</span>`:""))}
     ${cell("هوامش المراجعة",P.bJ||P.bL?[P.bJ?dyT(+P.bJ)+" بعد كل جزء":"",P.bL?dyT(+P.bL)+" بعد كل مستوى":""].filter(Boolean).join("<br><span>")+(P.bJ&&P.bL?"</span>":""):"بدون")}</div>
-  ${an&&rule&&rule.pace?`<p class="pp-n">بُني المقدار على سجل الطالب: ${esc(rule.from)} ${nf(rule.base)} صفحة، ${esc(rule.why)}.</p>`:""}
+  ${P.note?`<p class="pp-n">بُني المقدار على سجل الطالب: ${esc(P.note)}.</p>`:""}
   <p class="pp-n">يحفظ الطالب مقدار كل يوم في البيت، ويُسمّع في كل حصة ما حفظه منذ الحصة السابقة. لا حفظ جديد في أيام هوامش المراجعة والإجازات.</p>
   ${ms.length?`<div class="pp-m"><b>محطات:</b> ${ms.map(e=>`<span>الجزء ${e.n} · ${esc(fmt(e.d,{day:"numeric",month:"short"}))}</span>`).join("")}</div>`:""}
   <table class="pp-tb"><colgroup><col style="width:3%"><col style="width:11%"><col style="width:15%"><col style="width:5.5%">${cols.map(()=>`<col>`).join("")}<col style="width:15%"></colgroup><thead><tr><th>#</th><th>الأسبوع</th><th>الحفظ الجديد</th><th>صفحات</th>${cols.map(i=>`<th>تسميع ${WD[i]}</th>`).join("")}<th>ملاحظات</th></tr></thead>
@@ -258,7 +300,7 @@ function printPlan(){if(!res)return;const {r,B,wk}=res,S=r.S;
 function open(){const b=$("#pBody");if(!b.firstChild){b.innerHTML=formHTML();bind()}formFill();calc();$("#ovP").classList.add("show")}
 function bind(){const b=$("#pBody");
   b.addEventListener("click",e=>{const t=e.target.closest("button,[data-src]");if(!t)return;
-    if(t.dataset.src){src=t.dataset.src;anErr="";if(src==="manual"){an=null;rule=null;P.pre=0}formFill();calc();return}
+    if(t.dataset.src){src=t.dataset.src;anErr="";if(src!=="halaqa"){editSid=null;selSid=""}if(src==="manual"){an=null;rule=null;P.pre=0}formFill();calc();return}
     if(t.dataset.seg){P[t.dataset.seg]=t.dataset.v;
       if(t.dataset.seg==="paceU"){const mc=memCount()||7;P.pace=r1(t.dataset.v==="day"?weekly()/mc:+P.pace*mc)}
       formFill();calc();return}
@@ -268,9 +310,14 @@ function bind(){const b=$("#pBody");
       P.hol.push({a:a<z?a:z,b:a<z?z:a,n:$("#hN").value.trim()||"إجازة"});P.hol.sort((x,y)=>x.a<y.a?-1:1);persist();$("#hA").value=$("#hB").value=$("#hN").value="";formFill();calc();return}
     if(t.id==="pXbtn"){$("#pXf").click();return}
     if(t.id==="pNeed"&&res&&res.need&&res.need!==Infinity){P.pace=P.paceU==="day"?r1(res.need/memCount()):res.need;formFill();calc();return}
-    if(t.id==="pPdf")printPlan()});
+    if(t.id==="pPdf")printPlan();
+    if(t.id==="pSave")savePlan();
+    if(t.dataset.pa==="del")delPlan();
+    if(t.dataset.pa==="new"&&editSid){delSure=false;fromHalaqa(editSid,true)}
+    if(t.dataset.pa==="back"&&editSid){fromHalaqa(editSid)}});
   b.addEventListener("change",e=>{const t=e.target;
-    if(t.id==="pStu"){if(t.value)fromHalaqa(t.value);return}
+    if(t.id==="pStu"){if(t.value)fromHalaqa(t.value);else{selSid="";editSid=null;an=null;rAn()}return}
+    if(t.id==="pTo"){toSid=t.value;calc();return}
     if(t.id==="pXf"){const f=t.files[0];if(f)fromExcel(f);t.value="";return}
     if(t.dataset.f==="sS"){P.sS=+t.value;P.sA=1;formFill();calc()}});
   b.addEventListener("input",e=>{const t=e.target,k=t.dataset.f;if(!k||k==="sS")return;

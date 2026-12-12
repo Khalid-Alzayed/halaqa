@@ -949,11 +949,15 @@ async function buildRep(){
   rUI();const R=rRange(),tok=++rTok;rep=null;
   $("#wLabel").textContent=R.label;
   $("#rTable").innerHTML='<p class="note">جاري التجميع…</p>';$("#rErr").textContent="";
-  let snaps,allS={};try{const [q,qs]=await Promise.all([db.collection("recs").where("date",">=",R.a).where("date","<=",R.b).get(),db.collection("students").get()]);
+  let snaps,allS={},planSt={};try{const [q,qs]=await Promise.all([db.collection("recs").where("date",">=",R.a).where("date","<=",R.b).get(),db.collection("students").get()]);
     qs.docs.forEach(x=>allS[x.id]={id:x.id,...x.data()});
     const mine=new Set(students.map(s=>s.id)),by={};
     q.docs.map(x=>x.data()).filter(e=>mine.has(e.sid)||e.hid===hid).forEach(e=>{(by[e.date]=by[e.date]||{})[e.sid]=e});
-    snaps=Object.keys(by).sort().map(dt=>({dt,en:by[dt]}))}
+    snaps=Object.keys(by).sort().map(dt=>({dt,en:by[dt]}));
+    /* حالة خطة الحفظ لمن له خطة معتمدة: حتى نهاية الفترة (أو اليوم إن لم تنتهِ) */
+    const pl=students.filter(s=>s.plan&&s.plan.start);if(pl.length&&window.__planStatus){const at=R.b<ymd(new Date())?R.b:ymd(new Date());
+      const qq=await Promise.all(pl.map(s=>db.collection("recs").where("sid","==",s.id).get().catch(()=>null)));
+      pl.forEach((s,i)=>{if(qq[i])planSt[s.id]=window.__planStatus(s,qq[i].docs.map(x=>x.data()),at)})}}
   catch(x){if(tok===rTok)$("#rTable").innerHTML='<p class="err">تعذّر تحميل البيانات</p>';return}
   if(tok!==rTok)return;
   const days=snaps.map(x=>x.dt);
@@ -969,8 +973,9 @@ async function buildRep(){
   const rows=order.map(id=>{const p=per[id];if(!p)return [stu(id).num||"",stu(id).name,"—",0,0,0,0,0,"","",0,"","","","لم يُسجّل"];
     return [p.num,p.name,p.mode==="juz"?"مراجعة جزء"+(p.juz?" - "+pn(p.juz):""):p.mode==="level"?"مراجعة مستوى"+(p.lvl?" ("+LN[p.lvl]+")":""):"حفظ",p.pres,p.exc,p.none,p.abs,r1(p.pg),p.first,p.last,p.rev,[...new Set(p.tests)].sort((a,b)=>a-b).map(pn).join("، "),avgTxt(p.gn),avgTxt(p.gr),avgTxt(p.gs)]});
   const head=["الرقم","الطالب","المرحلة","حضور","منها عن بعد","حضور بدون إنجاز","غياب","صفحات جديدة","بداية الحفظ","نهاية الحفظ","مرات المراجعة","الاختبارات التجريبية","تقييم الحفظ","تقييم المراجعة","المتوسط العام"];
+  if(Object.keys(planSt).length){head.push("خطة الحفظ");rows.forEach((r,i)=>r.push((planSt[order[i]]||{}).txt||"—"))}
   rep={head,rows,det,days,R,kind:rk};
-  $("#rTable").innerHTML=rows.length?`<table><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${typeof c==="number"?' class="n"':""}>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`:'<p class="note">لا يوجد طلاب</p>';
+  $("#rTable").innerHTML=rows.length?`<table><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${typeof c==="number"?' class="n"':/^متأخر/.test(c)?' class="plate"':/^(متقدم|على الخطة|أتمّ الخطة)/.test(c)?' class="pok"':""}>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`:'<p class="note">لا يوجد طلاب</p>';
 }
 function stepR(n){if(rk==="day")rDay=snap(addD(rDay,n),n);else if(rk==="week")wk=addD(wk,7*n);else if(rk==="month")rMon=mAdd(rMon,n);buildRep()}
 $("#reportB").onclick=()=>{
@@ -986,7 +991,7 @@ $("#xlsB").onclick=async()=>{
   try{await loadX()}catch(x){$("#rErr").textContent="تعذّر تحميل مكتبة Excel";return}
   const X=window.XLSX,wb=X.utils.book_new();
   const s1=X.utils.aoa_to_sheet([["حلقة "+((teachers[hid]||{}).name||"")],["التقرير "+KN[rep.kind]+": "+rep.R.label+" ("+rep.R.a+(rep.R.a!==rep.R.b?" إلى "+rep.R.b:"")+")"],["أيام مسجلة: "+rep.days.length],rep.head,...rep.rows]);
-  s1["!cols"]=[7,22,16,7,14,7,8,10,16,16,12,18,14,14,14].map(w=>({wch:w}));s1["!merges"]=[{s:{r:0,c:0},e:{r:0,c:5}},{s:{r:1,c:0},e:{r:1,c:5}}];
+  s1["!cols"]=[7,22,16,7,14,7,8,10,16,16,12,18,14,14,14,22].map(w=>({wch:w}));s1["!merges"]=[{s:{r:0,c:0},e:{r:0,c:5}},{s:{r:1,c:0},e:{r:1,c:5}}];
   const s2=X.utils.aoa_to_sheet([["التاريخ","اليوم","الرقم","الطالب","الحلقة","المرحلة","الحضور","الحفظ","المراجعة","تقييم الحفظ","تقييم المراجعة","ملاحظات"],...rep.det]);
   s2["!cols"]=[12,10,7,22,16,16,16,20,32,12,12,40].map(w=>({wch:w}));
   X.utils.book_append_sheet(wb,s1,"الملخص");X.utils.book_append_sheet(wb,s2,"التفاصيل اليومية");
@@ -1038,7 +1043,7 @@ if(C&&typeof C.use==="function"){
   }).catch(()=>{clearTimeout(tm);loaded=true;render()});
 }else{loaded=true;render()}
 /* أدوات مشتركة لخطة الحفظ (plan.js) */
-window.__H={SN,SA,SO,CW,LN,PARTS,lr,esc,fmt,addD,ymd,weekStart,mean,gvNew,gvAll,wkStats,sDir,r1,toast,loadX,GR,get db(){return db},get students(){return students},get hid(){return hid},teachers:()=>teachers};
+window.__H={SN,SA,SO,CW,LN,PARTS,AWAY,lr,esc,fmt,addD,ymd,weekStart,mean,gvNew,gvAll,wkStats,sDir,r1,toast,loadX,GR,get db(){return db},get students(){return students},get hid(){return hid},teachers:()=>teachers};
 }
 </script>
 <script src="/plan.js"></script>
