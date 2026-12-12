@@ -32,7 +32,8 @@ html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",Arial,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;-webkit-user-select:none;user-select:none}
-:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+header :focus-visible{outline-color:#fff}
 .skip{position:absolute;inset-inline-start:12px;top:-60px;z-index:30;background:var(--card);color:var(--pri);padding:10px 14px;border-radius:var(--r-s);font-weight:700;text-decoration:none}
 .skip:focus{top:10px}
 .wrap{max-width:760px;margin-inline:auto}
@@ -54,18 +55,18 @@ header{position:sticky;top:0;z-index:5;background:var(--band);color:var(--bandIn
 .hrow h1{font-size:20px;margin:0;flex:1;text-align:center;font-weight:700;letter-spacing:0}
 .nav{flex:none;width:44px;height:44px;border-radius:12px;border:0;background:rgb(255 255 255/.14);color:inherit;font-size:22px;line-height:1;display:grid;place-items:center}
 .hsel{margin-top:8px}
-#hSel{flex:1;background:var(--card)!important;color:var(--ink)!important;border:1px solid rgb(255 255 255/.35)!important;min-height:42px;border-radius:12px;font-weight:500}
+#hSel{flex:1;background:var(--card)!important;color:var(--ink)!important;border:1px solid rgb(255 255 255/.35)!important;min-height:44px;border-radius:12px;font-weight:500}
 #hSel option{background:var(--card);color:var(--ink)}
-#hAdm{width:auto;height:42px;padding:0 14px;font-size:14px;font-weight:500}
+#hAdm{width:auto;height:44px;padding:0 14px;font-size:14px;font-weight:500}
 .prog{margin-top:10px;display:flex;align-items:center;gap:10px;font-size:14px;font-variant-numeric:tabular-nums}
 .prog #pcount{min-width:3.6em;font-weight:500}
 .bar{flex:1;height:8px;border-radius:9px;background:rgb(255 255 255/.22);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--gold);border-radius:9px;transition:width .35s var(--ease)}
-.theme{width:34px;height:34px;border-radius:50%}
+.theme{width:44px;height:44px;border-radius:50%}
 .theme svg{width:18px;height:18px}
 .theme .i-sun{display:none}
 :root[data-eff=dark] .theme .i-sun{display:block}:root[data-eff=dark] .theme .i-moon{display:none}
-.today{width:auto;height:34px;padding:0 14px;font-size:14px;font-weight:500;border-radius:20px}
+.today{width:auto;height:44px;padding:0 14px;font-size:14px;font-weight:500;border-radius:20px}
 
 main.wrap{max-width:calc(760px + 2*var(--gut));padding:14px var(--gut) 118px}
 
@@ -95,7 +96,7 @@ select,input,textarea{width:100%;min-height:46px;border:1px solid var(--line2);b
 select:focus,input:focus,textarea:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 3px light-dark(rgb(146 77 44/.18),rgb(217 138 94/.25))}
 input{text-align:center;font-variant-numeric:tabular-nums}
 .mini{font-size:11px;color:var(--mute);display:block;margin-top:3px;text-align:center}
-.jg{margin-bottom:10px}.jg .lbl{align-items:center}.jg .lbl button{min-height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--line2);background:none;font-size:12px;color:var(--pri);font-weight:500}
+.jg{margin-bottom:10px}.jg .lbl{align-items:center}.jg .lbl button{min-height:44px;padding:0 12px;border-radius:9px;border:1px solid var(--line2);background:none;font-size:12px;color:var(--pri);font-weight:500}
 .jz{display:flex;flex-wrap:wrap;gap:6px}.jz .chip{font-size:14px;padding:0 11px;min-height:44px}.jz .chip b{margin-inline-end:4px}
 .rw{display:grid;grid-template-columns:2.2em minmax(0,2fr) minmax(0,1fr);gap:6px;align-items:start;margin-bottom:6px}.rw>span{color:var(--mute);font-size:14px;line-height:46px}
 .num{display:inline-block;font-size:12px;font-weight:500;line-height:1.6;color:var(--pri);background:var(--soft);border-radius:8px;padding:0 8px;margin-inline-start:8px;vertical-align:middle;white-space:nowrap}
@@ -105,7 +106,7 @@ input{text-align:center;font-variant-numeric:tabular-nums}
 .kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:14px;margin:0;padding:0 14px 10px}.kv dt{color:var(--mute)}.kv dd{margin:0}
 .dir .more{padding:0 14px 14px}
 #aList li{flex-wrap:wrap}#aList .act{display:flex;flex-wrap:wrap;gap:6px;width:100%}#aList .tok{direction:ltr;font-family:monospace;background:var(--soft);padding:8px 10px;border-radius:10px;overflow-wrap:anywhere;width:100%;font-size:13px}
-.note{width:100%;min-height:64px;padding:10px;line-height:1.6;text-align:start}
+textarea.note{width:100%;min-height:64px;padding:10px;line-height:1.6;text-align:start;color:var(--ink);font-size:16px}
 .hist{list-style:none;padding:0;margin:0}.hist li{padding:10px 0;border-bottom:1px solid var(--line)}.hist b{font-weight:500;color:var(--head)}.hist small{display:block;color:var(--mute)}
 .mvrow{display:flex;gap:6px;width:100%}.mvrow select{flex:1}
 .go{min-height:52px;border:0;border-radius:var(--r);background:var(--pri);color:var(--priInk);font-size:17px;font-weight:700;transition:background-color .15s var(--ease),transform .15s var(--ease)}
@@ -188,18 +189,17 @@ td.n{text-align:center}
   #hRow::before{content:"الحلقة"}
   .prog::before{content:"المسجّلون"}
   .hrow h1{font-size:18px;line-height:1.35}
-  .nav{width:38px;height:38px}
-  #hSel{min-height:40px}
-  #hAdm{height:40px}
+  .nav{width:44px;height:44px}
   .prog .bar{flex:1 1 calc(100% - 64px)}
   #hSel{flex:1 1 100%}
   #hAdm{flex:1}
-  .prog .today{flex:1;height:38px;border-radius:12px}
-  .prog .theme{width:38px;height:38px;border-radius:12px}
+  .prog .today{flex:1;height:44px;border-radius:12px}
+  .prog .theme{width:44px;height:44px;border-radius:12px}
   footer{inset-inline-start:0;inset-inline-end:auto;width:var(--sb);background:transparent;border:0;padding:0 20px 22px}
   footer .wrap{max-width:none;grid-template-columns:1fr;gap:8px;border-top:1px solid rgb(255 255 255/.2);padding-top:18px}
   footer button{justify-content:flex-start;padding:0 16px;background:rgb(255 255 255/.1);border-color:transparent;color:#fff;min-height:48px}
   footer svg{color:var(--gold)}
+  footer :focus-visible{outline-color:#fff}
   .toast{left:auto;right:calc(var(--sb) + 28px);width:400px;transform:none;text-align:center;bottom:28px}
 }
 @media(min-width:980px) and (hover:hover) and (pointer:fine){
@@ -208,12 +208,9 @@ td.n{text-align:center}
 /* narrower screens: a tighter date band */
 @media(max-width:979px){
   header{padding:8px var(--gut) 10px}
-  .nav{width:40px;height:40px}
   .hrow h1{font-size:18px}
   .hsel{margin-top:6px}
-  #hSel{min-height:38px}#hAdm{height:38px}
   .prog{margin-top:8px}
-  .today,.theme{height:32px}.theme{width:32px}
 }
 @media(min-width:600px) and (max-width:979px){
   .hmain{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 14px;align-items:center}
@@ -314,7 +311,7 @@ td.n{text-align:center}
   <h2>كل الطلاب <button class="x" data-close aria-label="إغلاق">✕</button></h2>
   <input id="sQ" aria-label="بحث" placeholder="بحث بالاسم أو الرقم أو الحلقة" style="text-align:start" autocomplete="off">
   <div class="seg s3" id="sSort" style="margin:10px 0"><button data-k="name" aria-pressed="true">أبجدي</button><button data-k="rate" aria-pressed="false">التقييم</button><button data-k="prog" aria-pressed="false">التقدم</button></div>
-  <div class="lbl" style="align-items:center"><span id="sCount"></span><button class="chip" id="sXls" style="min-height:36px;font-size:13px">تقرير Excel للجميع</button></div>
+  <div class="lbl" style="align-items:center"><span id="sCount"></span><button class="chip" id="sXls" style="font-size:13px">تقرير Excel للجميع</button></div>
   <p class="err" id="sErr"></p>
   <ul class="dir" id="sList"><li style="border:0"><p class="note">…</p></li></ul>
 </div></div>
