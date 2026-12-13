@@ -9,6 +9,8 @@
 <meta property="og:description" content="تسجيل الحضور والحفظ والمراجعة لكل طالب، مع تقارير أسبوعية وشهرية بصيغة Excel">
 <meta name="theme-color" content="#924D2C">
 <link rel="icon" href="/favicon.png">
+<link rel="icon" type="image/svg+xml" href="/assets/halaqa-icon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <script>try{const t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
@@ -49,7 +51,12 @@ header :focus-visible{outline-color:#fff}
 :root[data-theme=dark] .logo.b{display:none}:root[data-theme=dark] .logo.w{display:block}
 .brand .sp{flex:1}
 .brand .ttl{font-size:13px;color:var(--mute);text-align:end;line-height:1.35}
-.brand .ttl b{display:block;color:var(--head);font-size:15px;font-weight:700}
+.brand .ttl{display:flex;flex-direction:column;align-items:center;gap:2px}
+/* app mark «حَلَقة» (square kufic, same family as the Ajlan block) — beside the halaqat logo, never replacing it */
+.mk{display:block;height:auto;flex:none;color:var(--pri)}
+.brand .mk{width:78px}
+header .mk{display:none;color:#fff}
+.lgmk{width:120px;margin:4px auto 16px}
 
 /* sticky date band */
 header{position:sticky;top:0;z-index:5;background:var(--band);color:var(--bandInk);padding:10px var(--gut) 12px;box-shadow:0 1px 0 rgb(0 0 0/.08)}
@@ -214,7 +221,8 @@ td.n{text-align:center}
   .brand{display:none}
   header{position:fixed;inset-block:0;inset-inline-start:0;width:var(--sb);padding:22px 20px 292px;overflow-y:auto;box-shadow:none;display:flex;flex-direction:column}
   header .wrap{max-width:none;margin:0;display:flex;flex-direction:column;gap:0}
-  .hlogo{display:block;width:100%;max-width:200px;height:auto;margin:0 auto 22px}
+  header .mk{display:block;width:150px;margin:2px auto 20px}
+  .hlogo{display:block;width:100%;max-width:190px;height:auto;margin:0 auto 22px}
   .hmain{display:flex;flex-direction:column;gap:18px;border-top:1px solid rgb(255 255 255/.2);padding-top:20px}
   .hmain>.hrow,.hsel,.prog{flex-wrap:wrap;margin:0;gap:8px}
   .hmain>.hrow:first-child::before,#hRow::before{flex-basis:100%;font-size:12px;font-weight:500;color:rgb(255 255 255/.72);margin-bottom:-2px}
@@ -274,7 +282,7 @@ td.n{text-align:center}
 
 /* entrance, once */
 @media(prefers-reduced-motion:no-preference){
-  .brand .logo,.hlogo{animation:settle 400ms var(--ease-out) both}
+  .brand .logo,.hlogo,.mk{animation:settle 400ms var(--ease-out) both}
   header h1{animation:rise 300ms var(--ease-out) 40ms both}
   header .prog{animation:rise 300ms var(--ease-out) 90ms both}
 }
@@ -289,7 +297,7 @@ td.n{text-align:center}
   :active{transform:none!important}
   .ring .rp{transition:none}
 }
-@media(max-width:420px){.logo{height:38px}.brand .ttl{display:none}footer button{font-size:14px;gap:6px}footer svg{width:18px;height:18px}}
+@media(max-width:420px){.logo{height:38px}.brand .ttl span{display:none}.brand .mk{width:64px}footer button{font-size:14px;gap:6px}footer svg{width:18px;height:18px}}
 /* plan inside the daily register */
 .pcard{display:grid;gap:6px;padding:12px 14px;border-radius:12px;background:var(--goldSoft)}
 .pch{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute);font-weight:500}
@@ -346,10 +354,11 @@ td.n{text-align:center}
   <img class="logo b" src="/assets/logo-brown.png" width="892" height="227" alt="حلقات جامع العجلان لتحفيظ القرآن الكريم وعلومه">
   <img class="logo w" src="/assets/logo-white.png" width="892" height="227" alt="حلقات جامع العجلان لتحفيظ القرآن الكريم وعلومه">
   <span class="sp"></span>
-  <div class="ttl"><b>حَلَقة</b>الحفظ والمراجعة اليومية</div>
+  <div class="ttl"><svg class="mk" viewBox="-0.2 -5.6 19.4 11.8" role="img" aria-label="حَلَقة"><path d="M0.5 1.5H2.5V5.5H0.5ZM5.5 2.5H7.5V5.5H5.5ZM10.5 5.5V-2.5M2.5 5.5H18.5V2.5H13.5" fill="none" stroke="currentColor" stroke-linecap="square"/><path d="M0-1h1v1H0zM2-1h1v1H2zM5 0h1v1H5zM7 0h1v1H7zM12.6 2h1v1h-.5z" fill="currentColor"/><path d="M9.6-4.2l2-.8M15.3.3l2-.8" stroke="#C9973F" stroke-width=".8" stroke-linecap="square"/></svg><span>الحفظ والمراجعة اليومية</span></div>
 </div></div>
 <header>
   <div class="wrap">
+    <div class="hmk"><svg class="mk" viewBox="-0.2 -5.6 19.4 11.8" role="img" aria-label="حَلَقة"><path d="M0.5 1.5H2.5V5.5H0.5ZM5.5 2.5H7.5V5.5H5.5ZM10.5 5.5V-2.5M2.5 5.5H18.5V2.5H13.5" fill="none" stroke="currentColor" stroke-linecap="square"/><path d="M0-1h1v1H0zM2-1h1v1H2zM5 0h1v1H5zM7 0h1v1H7zM12.6 2h1v1h-.5z" fill="currentColor"/><path d="M9.6-4.2l2-.8M15.3.3l2-.8" stroke="#C9973F" stroke-width=".8" stroke-linecap="square"/></svg></div>
     <img class="hlogo" src="/assets/logo-white.png" width="892" height="227" alt="حلقات جامع العجلان لتحفيظ القرآن الكريم وعلومه">
     <div class="hmain">
     <div class="hrow">
@@ -475,7 +484,7 @@ ready=new Promise(res=>{
 function showLogin(done){
   const ov=document.createElement("div");ov.className="ov show ctr";
   ov.innerHTML=`<div class="sheet" style="max-width:440px">
-    <h2>حَلَقة</h2>
+    <h2 class="lgmk"><svg class="mk" style="width:100%" viewBox="-0.2 -5.6 19.4 11.8" role="img" aria-label="حَلَقة"><path d="M0.5 1.5H2.5V5.5H0.5ZM5.5 2.5H7.5V5.5H5.5ZM10.5 5.5V-2.5M2.5 5.5H18.5V2.5H13.5" fill="none" stroke="currentColor" stroke-linecap="square"/><path d="M0-1h1v1H0zM2-1h1v1H2zM5 0h1v1H5zM7 0h1v1H7zM12.6 2h1v1h-.5z" fill="currentColor"/><path d="M9.6-4.2l2-.8M15.3.3l2-.8" stroke="#C9973F" stroke-width=".8" stroke-linecap="square"/></svg></h2>
     <div class="seg" id="lgMode" style="margin-bottom:14px"><button data-m="new" aria-pressed="true">معلم جديد</button><button data-m="old" aria-pressed="false">عندي رمز دخول</button></div>
     <div id="lgNew"><div class="lbl">اسمك</div><input id="lgName" placeholder="مثال: أ. خالد" style="text-align:start">
       <div class="lbl" style="margin-top:10px">رمز المركز (من المشرف)</div><input id="lgCode" type="password" style="text-align:start" autocomplete="off"></div>
