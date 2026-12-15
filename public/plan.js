@@ -171,7 +171,7 @@ async function fromHalaqa(id,fresh){
   try{const q=await H.db.collection("recs").where("sid","==",id).get();
     const rs=q.docs.map(x=>x.data()).sort((a,b)=>a.date<b.date?1:-1),wk=wkStats(rs);curRecs={id,rs};
     if(s.plan&&!fresh){P={...P,...pick(s.plan)};formFill();calc();return}
-    const gn=rs.map(gvNew).filter(Boolean),ga=rs.flatMap(gvAll),gw=wAvg(gOf(rs)),dir=sDir(s),L=s.last||{};
+    const gn=rs.map(gvNew).filter(Boolean),ga=rs.flatMap(gvAll),gw=wAvg(gOf(rs),true),dir=sDir(s),L=s.last||{};
     applyAn({src:"halaqa",name:s.name,num:s.num||"",dir,last:L.surah&&L.to?[L.surah,L.to]:null,next:L.surah&&L.to?nextAfter(dir,L.surah,L.to):null,
       avgW:wk?wk.avg:0,avg4:wk?wk.avg4:0,n4:wk?wk.n4:0,per:wk?wk.per:0,weeks:wk?wk.n:0,gNew:gn.length?mean(gn):0,gAll:ga.length?gw:0,att:wk?Math.round(wk.rate*100):null,rate:rs.length})}
   catch(x){anErr="تعذّر تحميل سجل الطالب";rAn()}}
