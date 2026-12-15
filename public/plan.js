@@ -2,7 +2,7 @@
    الوحدة: صفحات مصحف المدينة (604). الهوامش: بعد كل جزء، وبعد كل مستوى (المستويات نفسها في التطبيق). */
 (function(){
 const H=window.__H;if(!H)return;
-const {SN,SA,SO,CW,LN,lr,esc,fmt,addD,ymd,weekStart,mean,gvNew,gvAll,wkStats,sDir,r1,toast,loadX}=H;
+const {SN,SA,SO,CW,LN,lr,esc,fmt,addD,ymd,weekStart,mean,gvNew,gvAll,gOf,wAvg,wkStats,sDir,r1,toast,loadX}=H;
 const $=s=>document.querySelector(s);
 const WD=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
 /* الأجزاء كما في «مراجعة جزء» في التطبيق (PARTS): كل جزء سور كاملة، فيكتمل الجزء بإتمام آخر سورة منه */
@@ -171,9 +171,9 @@ async function fromHalaqa(id,fresh){
   try{const q=await H.db.collection("recs").where("sid","==",id).get();
     const rs=q.docs.map(x=>x.data()).sort((a,b)=>a.date<b.date?1:-1),wk=wkStats(rs);curRecs={id,rs};
     if(s.plan&&!fresh){P={...P,...pick(s.plan)};formFill();calc();return}
-    const gn=rs.map(gvNew).filter(Boolean),ga=rs.flatMap(gvAll),dir=sDir(s),L=s.last||{};
+    const gn=rs.map(gvNew).filter(Boolean),ga=rs.flatMap(gvAll),gw=wAvg(gOf(rs)),dir=sDir(s),L=s.last||{};
     applyAn({src:"halaqa",name:s.name,num:s.num||"",dir,last:L.surah&&L.to?[L.surah,L.to]:null,next:L.surah&&L.to?nextAfter(dir,L.surah,L.to):null,
-      avgW:wk?wk.avg:0,avg4:wk?wk.avg4:0,n4:wk?wk.n4:0,per:wk?wk.per:0,weeks:wk?wk.n:0,gNew:gn.length?mean(gn):0,gAll:ga.length?mean(ga):0,att:wk?Math.round(wk.rate*100):null,rate:rs.length})}
+      avgW:wk?wk.avg:0,avg4:wk?wk.avg4:0,n4:wk?wk.n4:0,per:wk?wk.per:0,weeks:wk?wk.n:0,gNew:gn.length?mean(gn):0,gAll:ga.length?gw:0,att:wk?Math.round(wk.rate*100):null,rate:rs.length})}
   catch(x){anErr="تعذّر تحميل سجل الطالب";rAn()}}
 const SNi=n=>SN.indexOf(String(n).trim())+1;
 function parseRng(t){t=String(t||"").trim();let m=t.match(/^(.+?) (\d+) [–-] (.+?) (\d+)$/);if(m&&SNi(m[1])&&SNi(m[3]))return [SNi(m[1]),+m[2],SNi(m[3]),+m[4]];
