@@ -616,8 +616,11 @@ const gNew=()=>({nw:[],rv:[],ex:[]});
 const gAdd=(G,e)=>{const n=gvNew(e),r=gvRev(e);if(n)G.nw.push(n);if(r)G.rv.push(r);G.ex.push(...gvEx(e));return G};
 const gOf=rs=>rs.reduce((G,e)=>AWAY.includes(e.att)?G:gAdd(G,e),gNew());
 const gN=G=>G.nw.length+G.rv.length+G.ex.length;
-const wAvg=G=>{let t=0,w=0;for(const k in WT0)if(G[k].length&&WT[k]>0){t+=WT[k]*mean(G[k]);w+=WT[k]}return w?t/w:0};
-const wTxt=(G,d=1)=>{const v=wAvg(G);return v?GR[5-Math.round(v)]+" ("+v.toFixed(d)+")":""};
+/* need=true: المتوسط العام التراكمي للطالب لا يُعطى حتى يُسجَّل له اختبار رسمي (ما دام للاختبارات وزن)،
+   حتى لا يتقدّم في الترتيب بتقييمات يومية فقط. التقارير الدورية تبقى على تقييمات الفترة */
+const wPend=G=>WT.ex>0&&!G.ex.length&&gN(G)>0;
+const wAvg=(G,need)=>{if(need&&wPend(G))return 0;let t=0,w=0;for(const k in WT0)if(G[k].length&&WT[k]>0){t+=WT[k]*mean(G[k]);w+=WT[k]}return w?t/w:0};
+const wTxt=(G,d=1,need)=>{const v=wAvg(G,need);if(!v&&need&&wPend(G))return "بانتظار اختبار";return v?GR[5-Math.round(v)]+" ("+v.toFixed(d)+")":""};
 function summary(e){const t=(REM(e.att)?"عن بعد · ":"")+summary0(e);return e.note?t+" · ملاحظة: "+e.note:t}
 function summary0(e){
   if(AWAY.includes(e.att))return attL(e.att);
@@ -937,7 +940,7 @@ async function loadDir(){
   try{const [qs,qr]=await Promise.all([db.collection("students").get(),db.collection("recs").get()]);
     const by={};qr.docs.forEach(x=>{const e=x.data();(by[e.sid]=by[e.sid]||[]).push(e)});
     SD=qs.docs.map(x=>({id:x.id,...x.data()})).filter(s=>!s.archived).map(s=>{const rs=(by[s.id]||[]).sort((a,b)=>a.date<b.date?1:-1);
-      const G=gOf(rs),avg=wAvg(G),gn=G.nw,gr=G.rv;
+      const G=gOf(rs),avg=wAvg(G,true),gn=G.nw,gr=G.rv;
       let pg=0,pres=0,abs=0,exc=0,none=0;rs.forEach(e=>{if(e.att==="حاضر"||REM(e.att)){pres++;if(REM(e.att))exc++;if(!hasWork(e))none++}if(e.att==="غائب")abs++;
         if(e.surah&&!AWAY.includes(e.att))pg+=spg(e.surah,e.from,e.surah2||e.surah,e.to)});
       return {...s,rs,avg,nr:gN(G),G,gn,gr,pg:r1(pg),pres,abs,exc,none,cv:cov(s,rs),wk:wkStats(rs),xs:exStats(rs)}});
@@ -945,17 +948,17 @@ async function loadDir(){
 }
 function dirList(){const q=$("#sQ").value.trim();
   let L=SD.filter(s=>!q||s.name.includes(q)||String(s.num)===q.replace(/\D/g,"")||((teachers[s.hid]||{}).name||"").includes(q));
-  L.sort(sSort==="rate"?(a,b)=>((!a.nr)-(!b.nr))||(b.avg-a.avg)||(b.nr-a.nr):sSort==="prog"?(a,b)=>(b.cv-a.cv)||a.name.localeCompare(b.name,"ar"):(a,b)=>a.name.localeCompare(b.name,"ar"));
+  L.sort(sSort==="rate"?(a,b)=>((!a.avg)-(!b.avg))||(b.avg-a.avg)||((!a.nr)-(!b.nr))||(b.nr-a.nr):sSort==="prog"?(a,b)=>(b.cv-a.cv)||a.name.localeCompare(b.name,"ar"):(a,b)=>a.name.localeCompare(b.name,"ar"));
   return L}
 function renderDir(){
   const L=dirList();
   $("#sCount").textContent=L.length+" طالب"+(sSort==="prog"?" · الترتيب: كم بلغ في الحفظ (من الناس)":"");
   $("#sList").innerHTML=L.map(s=>{const on=sOpen===s.id,t=(teachers[s.hid]||{}).name||"؟";
-    let h=`<li><button class="sh" data-sid="${esc(s.id)}"><span class="nm"><b>${esc(s.name)}<span class="num">رقم ${esc(s.num||"—")}</span></b><small>حلقة ${esc(t)} · ${esc(sProg(s))}</small></span><span class="rate${s.nr?"":" none"}">${s.nr?esc(GR[5-Math.round(s.avg)])+"<br>"+s.avg.toFixed(1):"بدون تقييم"}</span></button>`;
+    let h=`<li><button class="sh" data-sid="${esc(s.id)}"><span class="nm"><b>${esc(s.name)}<span class="num">رقم ${esc(s.num||"—")}</span></b><small>حلقة ${esc(t)} · ${esc(sProg(s))}</small></span><span class="rate${s.avg?"":" none"}">${s.avg?esc(GR[5-Math.round(s.avg)])+"<br>"+s.avg.toFixed(1):s.nr?"بانتظار<br>اختبار":"بدون تقييم"}</span></button>`;
     if(on){const mv=(Array.isArray(s.moves)?s.moves:[]).map(m=>`${esc(m.at)}: من ${esc((teachers[m.from]||{}).name||"؟")} إلى ${esc((teachers[m.to]||{}).name||"؟")}`).join("<br>");
       const rs=sFull===s.id?s.rs:s.rs.slice(0,10);
       h+=`<dl class="kv"><dt>الحلقة الحالية</dt><dd>${esc(t)}</dd><dt>المرحلة</dt><dd>${esc(sProg(s))}</dd>
-        <dt>المتوسط العام</dt><dd>${s.nr?esc(GR[5-Math.round(s.avg)])+" ("+s.avg.toFixed(2)+" من 5، "+s.nr+" تقييم)":"لا يوجد"}</dd>
+        <dt>المتوسط العام</dt><dd>${s.avg?esc(GR[5-Math.round(s.avg)])+" ("+s.avg.toFixed(2)+" من 5، "+s.nr+" تقييم)":s.nr?"بانتظار أول اختبار رسمي ("+s.nr+" تقييم يومي)":"لا يوجد"}</dd>
         <dt>متوسط الاختبارات</dt><dd>${s.G.ex.length?esc(GR[5-Math.round(mean(s.G.ex))])+" ("+mean(s.G.ex).toFixed(2)+"، "+s.G.ex.length+")":"—"}</dd>
         <dt>تقييم الحفظ</dt><dd>${s.gn.length?esc(GR[5-Math.round(mean(s.gn))])+" ("+mean(s.gn).toFixed(2)+"، "+s.gn.length+")":"—"}</dd>
         <dt>تقييم المراجعة</dt><dd>${s.gr.length?esc(GR[5-Math.round(mean(s.gr))])+" ("+mean(s.gr).toFixed(2)+"، "+s.gr.length+")":"—"}</dd>
@@ -976,7 +979,7 @@ const REC_HEAD=["التاريخ","اليوم","الرقم","الطالب","ال�
 const recRow=(s,e)=>[e.date,fmt(e.date,{weekday:"long"}),s.num||"",s.name,tName(e.hid),...recCols(e)];
 const avgCell=a=>a.length?GR[5-Math.round(mean(a))]+" ("+mean(a).toFixed(2)+")":"";
 const SUM_HEAD=["الرقم","الطالب","الحلقة الحالية","المرحلة","موضعه في الحفظ (صفحة)","النسبة من القرآن","المتوسط العام","تقييم الحفظ","تقييم المراجعة","عدد التقييمات","حاضر","منها عن بعد","منها بدون إنجاز","غائب","حفظ جديد مسجّل (صفحة)","متوسط الحفظ الأسبوعي (صفحة)","متوسط الحفظ الأسبوعي (آية)","متوسط آخر 4 أسابيع (صفحة)","متوسط الحصة (صفحة)","أفضل أسبوع (صفحة)","أفضل أسبوع (يبدأ)","نسبة الحضور %","أسابيع حضر فيها","عدد الأسابيع","إتمام القرآن بهذا المعدل","عدد التنقلات","أول تسجيل","آخر تسجيل","اختبارات رسمية","متوسط درجات الاختبارات","عدد المجتاز","المجتاز","لم يجتز بعد"];
-const sumRow=s=>[s.num||"",s.name,tName(s.hid),sProg(s),s.cv||0,s.cv?+(s.cv/604*100).toFixed(1):0,wTxt(s.G,2),avgCell(s.gn),avgCell(s.gr),s.nr,s.pres,s.exc,s.none,s.abs,s.pg,...(s.wk?[r1(s.wk.avg),r1(s.wk.avgAy),r1(s.wk.avg4),r1(s.wk.per),s.wk.best?r1(s.wk.best.pg):0,s.wk.best?s.wk.best.k:"",Math.round(s.wk.rate*100),s.wk.act,s.wk.n,etaTxt(s)]:[0,0,0,0,0,"",0,0,0,""]),(s.moves||[]).length,s.rs.length?s.rs[s.rs.length-1].date:"",s.rs.length?s.rs[0].date:"",s.xs.at.length,s.xs.at.length?r1(s.xs.avg):"",s.xs.pass.length,s.xs.pass.map(x=>exShort(x.j)).join("، "),s.xs.fail.map(x=>exShort(x.j)).join("، ")];
+const sumRow=s=>[s.num||"",s.name,tName(s.hid),sProg(s),s.cv||0,s.cv?+(s.cv/604*100).toFixed(1):0,wTxt(s.G,2,true),avgCell(s.gn),avgCell(s.gr),s.nr,s.pres,s.exc,s.none,s.abs,s.pg,...(s.wk?[r1(s.wk.avg),r1(s.wk.avgAy),r1(s.wk.avg4),r1(s.wk.per),s.wk.best?r1(s.wk.best.pg):0,s.wk.best?s.wk.best.k:"",Math.round(s.wk.rate*100),s.wk.act,s.wk.n,etaTxt(s)]:[0,0,0,0,0,"",0,0,0,""]),(s.moves||[]).length,s.rs.length?s.rs[s.rs.length-1].date:"",s.rs.length?s.rs[0].date:"",s.xs.at.length,s.xs.at.length?r1(s.xs.avg):"",s.xs.pass.length,s.xs.pass.map(x=>exShort(x.j)).join("، "),s.xs.fail.map(x=>exShort(x.j)).join("، ")];
 const MOVE_HEAD=["الرقم","الطالب","التاريخ","من حلقة","إلى حلقة"];
 const moveRows=s=>(Array.isArray(s.moves)?s.moves:[]).map(m=>[s.num||"",s.name,m.at,tName(m.from),tName(m.to)]);
 async function saveBook(sheets,filename){
