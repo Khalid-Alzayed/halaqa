@@ -1,6 +1,6 @@
 // حلقة المقاعد: يجلس الطلاب في دائرة والمعلم أسفلها. السحب يدير الحلقة، والمقعد الأمامي هو صاحب الدور.
 // كلما كثر الطلاب اتسعت الدائرة عرضاً، فإن ضاقت عن الأسماء صارت المقاعد حبات مسبحة تكبر كلما اقتربت من المقدمة
-import { RM, shortNames, buzz } from "./ui.js";
+import { RM, DESK, shortNames, buzz } from "./ui.js";
 import { rosette } from "./rosette.js";
 const TAU = Math.PI * 2, mod = (a, n) => ((a % n) + n) % n, K = 120;
 
@@ -41,7 +41,7 @@ export class Ring {
     this.place();
   }
   measure() {
-    const W = this.box.clientWidth, H = this.box.clientHeight, N = Math.max(1, this.n), big = W > 560 && H > 380, max = big ? 62 : H < 290 ? 42 : 48, lab = big ? 22 : 18; if (!W) return;
+    const W = this.box.clientWidth, H = this.box.clientHeight, N = Math.max(1, this.n), big = W > 560 && H > 380, max = big ? 62 : H < 290 ? 42 : 48, lab = big ? 22 : DESK.matches ? 20 : 18; if (!W) return;
     /* up وlow نصف ارتفاع المقعد الخلفي والأمامي، وwant المحيط المطلوب: دائرة إن كفت، وإلا قطع ناقص أعرض */
     const curve = (up, low, want) => {
       const Ry = this.Ry = Math.max(60, Math.min((H - up - low - 6) / 2, 330)), m = want / TAU; this.cy = up + 3 + Ry; if (Ry === 330) this.cy = H / 2;
@@ -53,7 +53,14 @@ export class Ring {
     this.zoom = .22; this.sig = .7; this.air = .5; const half = (max + lab) / 2;
     let gap = curve(half, half * 1.22, (max + lab + 14) * (N + .7)) / (N + .7), seat = Math.min(max, gap - lab - 4), rose = this.Ry - half * 1.22 - 3; const beads = seat < (big ? 40 : 35) && N > 5;
     if (beads) { this.sig = 1.3; seat = 30; for (let i = 0; i < 8; i++) { const C = curve(seat / 2, 25, 1e9); this.zoom = this.air = Math.max(.25, 48 / seat - 1); gap = C / (N + 2 * this.air * this.sig); seat = Math.max(10, Math.min(38, gap - 5)); } rose = this.Ry - 36; }
-    this.span = N + 2 * this.air * this.sig * Math.tanh(N / 2 / this.sig); this.box.classList.toggle("beads", beads); this.box.classList.toggle("tiny", rose < 48); this.cx = W / 2;
+    this.span = N + 2 * this.air * this.sig * Math.tanh(N / 2 / this.sig);
+    /* طول القوس لا يكفي وحده: على الجانبين يقع اسم الطالب فوق المقعد التالي مباشرة، فيصغر المقعد حتى يبقى بينهما فراغ */
+    if (!beads) {
+      const P = Array.from({ length: Math.ceil(N / 2) + 1 }, (_, d) => { const a = this.angle(this.lens(d)), h = Math.tanh(d / this.sig); return [this.Rx * Math.cos(a), this.Ry * Math.sin(a), 1 + (1 - h * h) * this.zoom]; });
+      const room = s => Math.min(...P.slice(1).map((q, i) => { const [up, lo] = q[1] < P[i][1] ? [q, P[i]] : [P[i], q], r = s / 2 * lo[2], x = Math.max(0, Math.abs(up[0] - lo[0]) - 25); return x < r ? lo[1] - lab / 2 * lo[2] - Math.sqrt(r * r - x * x) - up[1] - (s + lab) / 2 * up[2] : 99; }));
+      while (seat > 34 && room(seat) < 3) seat--;
+    }
+    this.box.classList.toggle("beads", beads); this.box.classList.toggle("tiny", rose < 48); this.cx = W / 2;
     const st = this.box.style; st.setProperty("--seat", seat.toFixed(1) + "px"); st.setProperty("--rose", Math.max(56, 2.08 * rose).toFixed(0) + "px"); st.setProperty("--lab", Math.max(seat + 14, Math.min(gap - 2, 84)).toFixed(0) + "px");
   }
   /* العدسة: d بُعد المقعد عن المقدمة، والناتج موضعه من المحيط */

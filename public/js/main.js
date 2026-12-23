@@ -41,4 +41,4 @@ async function boot(demo) {
 }
 let once = false; const initOnce = () => { if (!once) { once = true; initSession(); } };
 const wantDemo = location.hash === "#demo" || document.documentElement.hasAttribute("data-demo");
-if (wantDemo) import("./demo.js").then(m => { history.replaceState(null, "", "#circle"); boot(m.demoBackend()); }); else boot();
+if (wantDemo) import("./demo.js").then(m => { try { history.replaceState(null, "", "#circle"); } catch (e) { location.hash = "circle"; } boot(m.demoBackend()); }); else boot();

@@ -67,7 +67,12 @@
   .s-date{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 12px;padding-top:2px}.s-date h1{font-size:18px}.s-date p{font-size:13px}.s-date button{padding-block:0}
   .ringbox{min-height:246px}.front{gap:6px;padding-bottom:6px}.f-t{min-height:72px}.f-t small{line-height:1.3}.f-t b{font-size:21px;line-height:1.35}.f-t p{font-size:14px}.f-b .btn{min-height:50px}.f-tools button{min-height:40px}.s-off{margin-top:2px;padding-block:3px}
 }
-@media(max-height:760px) and (min-width:1000px){.stage .s-top{padding-top:10px}.stage .s-date h1{font-size:22px}.ringbox{min-height:260px}.front{gap:8px}.f-t{min-height:80px}.stage .front{padding-bottom:10px}}
+/* حاسوب محمول قصير الشاشة: التاريخ في سطر، والأدوات بجانب الزر، والباقي للحلقة */
+@media(max-height:760px) and (min-width:1000px){
+  .stage .s-top{padding-block:8px 0}.days{padding-block:0 4px}.days>*{padding:4px 0 3px}.mini{width:22px;height:22px}.s-off{margin-top:2px;padding-block:3px}
+  .s-date{display:flex;align-items:baseline;justify-content:center;gap:12px;padding-top:0}.stage .s-date h1{font-size:21px}.d-pick .ic{align-self:center}
+  .ringbox{min-height:250px}.stage .front{grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;max-width:720px;padding-bottom:16px}.f-t,.f-b:last-child{grid-column:1/-1}.f-t{min-height:76px}.stage .f-t b{font-size:24px}
+}
 @media(min-width:1000px){
   .stage{min-height:100dvh}.nodesk{display:none!important}
   .s-top{padding:18px 28px 6px}.hq{font-size:24px}.s-logo{height:38px}.days{padding-inline:28px}.days>:first-child{margin-inline-start:auto}.days>:last-child{margin-inline-end:auto}.days>*{width:70px}

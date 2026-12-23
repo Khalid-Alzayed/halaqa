@@ -29,16 +29,17 @@ async function drawCard(s, e, pages) {
     text("يحفظ " + pgG(pages), W - 80, Y + 58, "700 32px 'IBM Plex Sans Arabic'", "#FBF3E9", 460, "right"); text(`${(f * 100).toFixed(1)}% من القرآن الكريم`, 80, Y + 58, "400 30px 'IBM Plex Sans Arabic'", "rgba(251,243,233,.78)", 460, "left"); }
   return new Promise(r => c.toBlob(r, "image/png"));
 }
+const wa = t => "https://wa.me/?text=" + encodeURIComponent(t);
 export async function shareStudent(sid, date) {
   const s = S.stu(sid); if (!s) return; let rs = []; try { rs = await recsOf(sid); } catch (e) { /* نكتفي بسجل اليوم */ }
   const e = (S.hist[date] || {})[sid] || rs.find(x => x.date === date); if (!e) return toast("لا يوجد تسجيل لهذا اليوم");
   const msg = parentMsg(s, e, S.tName(e.hid)); let blob = null, url = "";
   const sh = sheet({ title: "رسالة ولي الأمر", cls: "share", html: `<div class="cardimg"><div class="spin"></div></div><textarea id="shMsg" aria-label="نص الرسالة" rows="9">${esc(msg)}</textarea>
-    <div class="btns"><button type="button" class="btn" data-s="wa">${ic("share")}واتساب</button><button type="button" class="btn ghost" data-s="copy">نسخ النص</button><button type="button" class="btn ghost" data-s="img">الصورة</button></div><p class="hint">تُفتح المحادثات في واتساب لتختار ولي الأمر. لا يُرسل شيء قبل أن ترسله أنت.</p>`,
+    <div class="btns"><a class="btn" data-s="wa" target="_blank" rel="noopener" href="${wa(msg)}">${ic("share")}واتساب</a><button type="button" class="btn ghost" data-s="copy">نسخ النص</button><button type="button" class="btn ghost" data-s="img">الصورة</button></div><p class="hint">تُفتح المحادثات في واتساب لتختار ولي الأمر. لا يُرسل شيء قبل أن ترسله أنت.</p>`,
     onClose: () => url && URL.revokeObjectURL(url),
     onClick: async ev => {
       const a = ev.target.closest("[data-s]")?.dataset.s; if (!a) return; const t = $("#shMsg", sh.el).value;
-      if (a === "wa") open("https://wa.me/?text=" + encodeURIComponent(t), "_blank", "noopener");
+      if (a === "wa") ev.target.closest("a").href = wa(t); /* رابط لا نافذة: لا يمنعه حاجب النوافذ */
       if (a === "copy") navigator.clipboard.writeText(t).then(() => toast("نُسخ النص"), () => toast("تعذّر النسخ. حدد النص وانسخه"));
       if (a === "img" && blob) { const f = new File([blob], "تقرير-" + fnSafe(s.name) + "-" + date + ".png", { type: "image/png" });
         if (navigator.canShare?.({ files: [f] })) navigator.share({ files: [f] }).catch(() => {}); else saveFile(f.name, blob); }
