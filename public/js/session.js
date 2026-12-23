@@ -2,8 +2,8 @@
 import { $, esc, ic, morph, segBtn, toast, buzz, DESK, openLayer, dropLayer, shortNames } from "./ui.js";
 import { S, saveRecs, recsOf, onChange } from "./store.js";
 import { SN, SA, LN, LV, LT, PARTS, gid, sa, seqOf, spg, cnt, pageOf, clamp, seg as segPg, SO } from "./quran.js";
-import { fmt, agoT, dayNo, nT, pgT, ayT } from "./dates.js";
-import { ATT, MODE, GR, EX_MAX, EX_PASS, isAway, mkDraft, fixR, checkDraft, toRec, testJ, curR, summary, rngT, exN, sDir, mkN, suggestGrade, mushafMap, suggestReview, stumbles } from "./records.js";
+import { fmt, agoT, dayNo, pgT, ayT } from "./dates.js";
+import { ATT, MODE, GR, EX_MAX, EX_PASS, isAway, mkDraft, fixR, checkDraft, toRec, testJ, curR, summary, rngT, exN, sDir, mkT, suggestGrade, redoT, mushafMap, suggestReview, stumbles } from "./records.js";
 import { planToday } from "./planner.js";
 import { rosette } from "./rosette.js";
 import { circle, nextOf, roster } from "./circle.js";
@@ -51,8 +51,8 @@ onChange(() => { if (!id) { if (DESK.matches) render(); return; } if (!S.stu(id)
 DESK.addEventListener("change", () => render());
 
 /* ——— القالب ——— */
-const grades = (k, sug) => `<div class="grades" role="group" aria-label="التقييم">${GR.map((g, i) => `<button type="button" data-act="grade" data-f="${k}" data-v="${g}" class="gr${5 - i}" aria-pressed="${d[k] === g}">${g}</button>`).join("")}</div>${sug && d[k] !== sug.g ? `<button type="button" class="sug" data-act="grade" data-f="${k}" data-v="${sug.g}">${ic("book")}<span>${sug.t}، المقترح: <b>${sug.g}</b></span></button>` : ""}`;
-const marks = (R, pg) => { const m = within(R); if (!m.length) return null; const e = mkN(m, 1), t = mkN(m, 2); return { g: suggestGrade(m, pg), t: [e && nT(e, ["خطأ واحد", "خطآن", "أخطاء", "خطأً"]), t && nT(t, ["تردد واحد", "ترددان", "ترددات", "تردداً"])].filter(Boolean).join(" و") }; };
+const grades = (k, sug) => `<div class="grades" role="group" aria-label="التقييم">${GR.map((g, i) => `<button type="button" data-act="grade" data-f="${k}" data-v="${g}" class="gr${5 - i}" aria-pressed="${d[k] === g}">${g}</button>`).join("")}</div>${sug && d[k] !== sug.g ? `<button type="button" class="sug" data-act="grade" data-f="${k}" data-v="${sug.g}">${ic("book")}<span>${sug.t}، المقترح: <b>${sug.g}</b></span></button>` : ""}${sug && sug.redo ? `<p class="redo">${sug.redo}${d.note.includes(sug.redo) ? "" : ` <button type="button" class="lnk" data-act="note" data-v="${sug.redo}">أضفها إلى الملاحظة</button>`}</p>` : ""}`;
+const marks = (R, pg) => { const m = within(R); if (!m.length) return null; return { g: suggestGrade(m, pg), t: mkT(m), redo: redoT(m) }; };
 const surOpts = (sel, a = 1, b = 114) => SN.map((n, i) => i + 1 < a || i + 1 > b ? "" : `<option value="${i + 1}"${i + 1 == sel ? " selected" : ""}>${i + 1}. ${n}</option>`).join("");
 const card = (k, on, title, sub, body, act = "task") => `<section class="task${on ? " on" : ""}" data-k="${k}"><button type="button" class="t-h" data-act="${act}" data-v="${k}" aria-expanded="${on}"><span class="t-c">${on ? ic("check") : ""}</span><span class="t-t"><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</span></button>${on ? `<div class="t-b">${body}</div>` : ""}</section>`;
 

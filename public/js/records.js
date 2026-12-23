@@ -1,5 +1,5 @@
 // منطق السجلات: التقييم والمتوسطات والاختبارات والإحصاءات. دوال خالصة بلا DOM ولا شبكة
-import { SN, SA, SO, LN, PARTS, AYAT, PS, pn, cnt, spg, seg, gid, seqOf, r1, juzRange, lvlRange, nextAfter, clamp, juzOfPage } from "./quran.js";
+import { SN, SA, SO, LN, PARTS, AYAT, PS, pn, cnt, spg, seg, gid, seqOf, r1, juzRange, lvlRange, nextAfter, clamp, juzOfPage, pageOf } from "./quran.js";
 import { fmt, addD, weekStart, dayNo, today, hijri, nT } from "./dates.js";
 
 export const ATT = ["حاضر", "عن بعد", "غائب"], AWAY = ["غائب"];
@@ -187,12 +187,22 @@ export function toRec(s, d, date, hid) {
   return e;
 }
 
-/* ——— علامات التسميع: mk = [[سورة، آية، رقم الكلمة في الآية، النوع]] والنوع 1 خطأ، 2 تردد ——— */
+/* ——— علامات التسميع: mk = [[سورة، آية، رقم الكلمة في الآية، النوع]] ———
+   التنبيه: أخطأ الطالب فنبّهه المعلم فصحّح بنفسه. الفتح: لم يستطع فلقّنه المعلم الكلمة */
+export const FATH = 1, TANBIH = 2;
 export const mkN = (mk, t) => (mk || []).filter(m => m[3] === t).length;
-/* اقتراح فقط، والمعلم هو من يقيّم: التردد بنصف خطأ، ويُقاس على مقدار التسميع (صفحة على الأقل) */
+export const mkT = mk => { const f = mkN(mk, FATH), t = mkN(mk, TANBIH); return [f && nT(f, ["فتح واحد", "فتحان", "فتوح", "فتحاً"]), t && nT(t, ["تنبيه واحد", "تنبيهان", "تنبيهات", "تنبيهاً"])].filter(Boolean).join(" و"); };
+/* المسموح فتح واحد في كل ثلث صفحة، فالصفحة التي تبلغ PF فتوح تعاد. وكل TF تنبيهات تُنزل التقييم بقدر فتح واحد، ولا تُعيد وحدها */
+const PF = 3, TF = 4;
+/* صفحات المصحف التي تعاد */
+export function redoPages(mk) { const n = {}; (mk || []).forEach(m => { if (m[3] === FATH) { const p = pageOf(gid(m[0], m[1])); n[p] = (n[p] || 0) + 1; } }); return Object.keys(n).map(Number).filter(p => n[p] >= PF); }
+export const redoT = mk => { const P = redoPages(mk); return !P.length ? "" : P.length === 1 ? "تعاد صفحة " + P[0] : "تعاد الصفحات " + P.join("، "); };
+/* اقتراح فقط، والمعلم هو من يقيّم. الحدّ بقدر التسميع، ولا يقل عن فتحين حتى لا يُعاد مقطع قصير بفتح واحد.
+   في الصفحة: بلا فتح ممتاز، وفتح جيد جداً، وفتحان جيد، وثلاثة يعاد. وما فيه صفحة تعاد لا يزيد على جيد */
 export function suggestGrade(mk, pages) {
-  const v = (mkN(mk, 1) + mkN(mk, 2) / 2) / Math.max(1, pages || 1);
-  return v <= .5 ? GR[0] : v <= 2 ? GR[1] : v <= 4 ? GR[2] : v <= 6 ? GR[3] : GR[4];
+  const f = mkN(mk, FATH), max = Math.max(2, PF * (pages || 0)); if (f >= max - .1) return GR[4];   // .1 لصفحة تزيد آية أو تنقصها
+  const v = (f + mkN(mk, TANBIH) / TF) / max * PF, i = v <= .5 ? 0 : v <= 1.5 ? 1 : v <= 2.5 ? 2 : 3;
+  return GR[redoPages(mk).length ? Math.max(2, i) : i];
 }
 
 /* ——— إحصاءات الطالب ——— */
@@ -300,7 +310,7 @@ export function suggestReview(map, dir, pages = 2) {
 /* مواضع التعثر المتكررة: [سورة، آية، كلمة، عدد المرات، آخر تاريخ] */
 export function stumbles(rs) {
   const M = {};
-  rs.forEach(e => (e.mk || []).forEach(([s, a, w, t]) => { const k = s + ":" + a + ":" + w, x = M[k] = M[k] || { s, a, w, n: 0, err: 0, date: "" }; x.n++; if (t === 1) x.err++; if (e.date > x.date) x.date = e.date; }));
+  rs.forEach(e => (e.mk || []).forEach(([s, a, w, t]) => { const k = s + ":" + a + ":" + w, x = M[k] = M[k] || { s, a, w, n: 0, err: 0, date: "" }; x.n++; if (t === FATH) x.err++; if (e.date > x.date) x.date = e.date; }));
   return Object.values(M).sort((a, b) => b.err - a.err || b.n - a.n || (a.date < b.date ? 1 : -1));
 }
 /* غياب متتابع حتى آخر يوم مسجّل */

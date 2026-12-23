@@ -1,7 +1,7 @@
-// المصحف: صفحات مصحف المدينة بأسطرها. ضغطة على الكلمة تعلّم خطأ ثم تردداً ثم تمسح، وضغطة على رقم الآية تحدد موضع التوقف
-import { $, esc, ic, DESK, buzz, openLayer, dropLayer } from "./ui.js";
+// المصحف: صفحات مصحف المدينة بأسطرها. ضغطة على الكلمة تعلّم تنبيهاً ثم فتحاً ثم تمسح، وضغطة على رقم الآية تحدد موضع التوقف
+import { $, esc, ic, DESK, buzz, toast, openLayer, dropLayer } from "./ui.js";
 import { SN, SA, gid, sa, seqOf, juzOfPage, SO } from "./quran.js";
-import { mkN, suggestGrade } from "./records.js";
+import { mkN, suggestGrade, redoT, FATH, TANBIH } from "./records.js";
 
 /* النص: كل صفحة أسطر، وكل كلمة { t, g: معرّف الآية, i: رقمها في الآية (من 1), end } */
 let raw = null, first = null, loading = null; const PG = new Map();
@@ -82,13 +82,13 @@ export function repaintMushaf(o) {
 function word(e) {
   const y = e.target.closest(".ay"); if (y) { if (M.onEnd) { buzz(10); M.onEnd(+y.dataset.g); } return; }
   const w = e.target.closest(".w"); if (!w || M.kind === "view") return; const [s, a, i] = w.dataset.w.split(":").map(Number), j = M.mk.findIndex(m => m[0] === s && m[1] === a && m[2] === i);
-  if (j < 0) M.mk.push([s, a, i, 1]); else if (M.mk[j][3] === 1) M.mk[j][3] = 2; else M.mk.splice(j, 1);
+  if (j < 0) { M.mk.push([s, a, i, TANBIH]); if (!inR(M.range(), gid(s, a))) toast("هذه الكلمة خارج مقدار التسميع، فلا تدخل في التقييم"); } else if (M.mk[j][3] === TANBIH) M.mk[j][3] = FATH; else M.mk.splice(j, 1);
   buzz(8); M.onMark(); repaintMushaf();
 }
 function foot() {
   if (M.kind === "view") { $(".m-f", M.el).innerHTML = `<p class="m-r">${esc(M.title())}</p><p class="m-tip">الكلمات الملوّنة مواضع تعثر سابقة، والباهت لم يُحفظ بعد.</p>`; return; }
-  const f = $(".m-f", M.el), e = mkN(M.mk, 1), t = mkN(M.mk, 2), g = suggestGrade(M.inside ? M.inside() : M.mk, M.pages());
-  f.innerHTML = `<p class="m-r">${esc(M.title())}</p><div class="m-c"><span class="k1"><b>${e}</b> خطأ</span><span class="k2"><b>${t}</b> تردد</span><button type="button" class="btn" data-m="done">${M.onGrade ? "اعتماد «" + g + "»" : "تم"}</button></div><p class="m-tip">${M.kind === "new" ? "اضغط الكلمة: خطأ، ثم تردد، ثم تُمسح. واضغط رقم الآية حيث توقف الطالب." : "اضغط الكلمة: خطأ، ثم تردد، ثم تُمسح."}</p>`; f.dataset.g = g;
+  const f = $(".m-f", M.el), mk = M.inside ? M.inside() : M.mk, g = suggestGrade(mk, M.pages()), redo = redoT(mk);
+  f.innerHTML = `<p class="m-r">${esc(M.title())}</p><div class="m-c"><span class="k2"><b>${mkN(mk, TANBIH)}</b> تنبيه</span><span class="k1"><b>${mkN(mk, FATH)}</b> فتح</span><button type="button" class="btn" data-m="done">${M.onGrade ? "اعتماد «" + g + "»" : "تم"}</button></div>${redo ? `<p class="m-tip redo" role="status">${redo}</p>` : ""}<p class="m-tip">اضغط الكلمة مرة للتنبيه، ومرتين للفتح، والثالثة تمسح.${M.kind === "new" ? " واضغط رقم الآية حيث توقف الطالب." : ""}</p>`; f.dataset.g = g;
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("#mushaf [data-m]"); if (!b || !M) return; const a = b.dataset.m;

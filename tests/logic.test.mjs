@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import crypto from "node:crypto";
 import { SA, SN, PS, gid, pageOf, spg } from "../public/js/quran.js";
-import { deriveLast, mkDraft, checkDraft, toRec, suggestGrade, mushafMap, memRuns, stale, suggestReview, stumbles, juzFill, absStreak, cov, summary, parentMsg, recCols } from "../public/js/records.js";
+import { deriveLast, mkDraft, checkDraft, toRec, suggestGrade, redoPages, redoT, mkT, mushafMap, memRuns, stale, suggestReview, stumbles, juzFill, absStreak, cov, summary, parentMsg, recCols } from "../public/js/records.js";
 import { planTrack, planToday, planNow, planStatus, planDefaults, jzT, jzG } from "../public/js/planner.js";
 import { addD, today, agoT, nT, stT, stG, pgT, pgG, ayT, snap, isCls, hijri, weekStart } from "../public/js/dates.js";
 import { randomStudent } from "./helpers.mjs";
@@ -60,10 +60,15 @@ test("one ayah reads as one ayah on screen and to the parent, not in Excel", () 
   assert.equal(summary(e), "البقرة آية 255 (ممتاز)"); assert.match(parentMsg({ name: "عمر" }, e, "أ. سالم"), /الحفظ الجديد: البقرة آية 255 — ممتاز/);
   assert.equal(recCols(e)[2], "البقرة 255–255"); assert.equal(summary({ ...e, to: 257 }), "البقرة 255–257 (ممتاز)");
 });
-test("suggested grade scales with the amount recited", () => {
-  const e = n => Array.from({ length: n }, (_, i) => [2, 1, i + 1, 1]);
-  assert.equal(suggestGrade([], 1), "ممتاز"); assert.equal(suggestGrade([[2, 1, 1, 2]], .3), "ممتاز"); assert.equal(suggestGrade(e(2), 1), "جيد جداً"); assert.equal(suggestGrade(e(4), 1), "جيد");
-  assert.equal(suggestGrade(e(4), 4), "جيد جداً"); assert.equal(suggestGrade(e(6), 1), "مقبول"); assert.equal(suggestGrade(e(9), 1), "يعاد");
+test("suggested grade: one fath per third of a page, a page with three is repeated", () => {
+  const F = (n, a = 1) => Array.from({ length: n }, (_, i) => [2, a, i + 1, 1]), N = n => Array.from({ length: n }, (_, i) => [2, 1, i + 20, 2]), g = suggestGrade;
+  assert.deepEqual([0, 1, 2, 3, 6].map(n => g(F(n), 1)), ["ممتاز", "جيد جداً", "جيد", "يعاد", "يعاد"]);
+  assert.deepEqual([2, 3, 6, 7, 11, 60].map(n => g(N(n), 1)), ["ممتاز", "جيد جداً", "جيد جداً", "جيد", "مقبول", "مقبول"], "التنبيه وحده لا يُعيد");
+  assert.equal(g([...F(2), ...N(3)], 1), "مقبول");
+  assert.equal(g(F(1), .1), "جيد جداً", "فتح واحد لا يُعيد مقطعاً قصيراً"); assert.equal(g(F(2), .5), "يعاد"); assert.equal(g(F(2), .8), "جيد"); assert.equal(g(F(3), 1.03), "يعاد");
+  assert.equal(g(F(6), 2), "يعاد"); assert.equal(g(F(3), 10), "جيد", "صفحة تعاد في مقدار طويل"); assert.equal(g([...F(1, 6), ...F(1, 20), ...F(1, 40)], 10), "ممتاز");
+  assert.deepEqual(redoPages([...F(3, 1), ...F(2, 6), ...N(9)]), [2]); assert.equal(redoT(F(3)), "تعاد صفحة 2"); assert.equal(redoT(F(2)), "");
+  assert.equal(mkT([...F(2), ...N(3)]), "فتحان و3 تنبيهات");
 });
 test("mushaf map knows what is memorised and when it was last heard", () => {
   const s = { dir: "down", last: { surah: 78, to: 40, size: 5 } }, rs = [hifz(addD(T, -60), 78, 1, 40), rec(addD(T, -2), { rFrom: 112, rTo: 114, gRev: "ممتاز" })], m = mushafMap(s, rs, T);
