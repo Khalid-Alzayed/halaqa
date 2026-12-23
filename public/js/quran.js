@@ -71,8 +71,8 @@ export function seqOf(dir) {
   const lvl = [0, 1, 2, 3, 4, 5, 6].map(l => { if (!l) return -1; const [a, b] = lvlRange(l); return lastOf(SO[a - 1] + 1, SO[b]); });
   return SQ[dir] = { seq, pos, cum, juz, lvl };
 }
-/* الآية التالية في ترتيب الحفظ */
-export const nextAfter = (dir, s, a) => { const S = seqOf(dir), k = S.pos[gid(s, a)] + 1; return k >= AYAT ? null : sa(S.seq[k]); };
+/* الآية التالية في ترتيب الحفظ. الفاتحة آخر ترتيب «من الناس»، لكن المبتدئ يحفظها أولاً ثم يبدأ من الناس */
+export const nextAfter = (dir, s, a) => { const S = seqOf(dir), k = S.pos[gid(s, a)] + 1; return k < AYAT ? sa(S.seq[k]) : dir === "up" ? null : [114, 1]; };
 
 export const r1 = v => Math.round(v * 10) / 10;
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

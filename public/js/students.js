@@ -3,11 +3,11 @@ import { esc, ic, segBtn, toast, DESK } from "./ui.js";
 import { S, allData, recsOf, getDoc, halaqat, setDate } from "./store.js";
 import { SN, PS, sa, r1, juzPages, pageOf, gid } from "./quran.js";
 import { fmt, today, agoT, stT, wkT, wkG, nT, pgT, ayT } from "./dates.js";
-import { profile, mushafMap, juzFill, fresh, stale, stumbles, sProg, sDir, gLabel, mean, isAway, summary, rngT, exShort, etaTxt, wkLbl, absStreak, wTxt } from "./records.js";
+import { profile, mushafMap, memRuns, juzFill, fresh, stale, stumbles, sProg, sDir, gLabel, mean, isAway, summary, rngT, exShort, etaTxt, wkLbl, absStreak, wTxt } from "./records.js";
 import { planNow, stShort } from "./planner.js";
 import { juzRose, rosette } from "./rosette.js";
 import { studentBook, allBook } from "./excel.js";
-import { openMushaf, closeMushaf, mushafOpen, loadMushaf, wordAt, seqRanges } from "./mushaf.js";
+import { openMushaf, closeMushaf, mushafOpen, loadMushaf, wordAt } from "./mushaf.js";
 import { shareStudent } from "./share.js";
 import { openStudent } from "./session.js";
 
@@ -140,6 +140,6 @@ export const student = {
 };
 /* المصحف للعرض: المحفوظ واضح والباقي باهت، ومواضع التعثر ملوّنة */
 function read(p) {
-  const R = map.n ? seqRanges(sDir(P), 0, map.n - 1) : [[1, 6236]];
+  let R = memRuns(map); if (!R.length) R = [[1, 6236]];
   openMushaf({ kind: "view", at: PS[p - 1], range: () => R, mk: st.map(x => [x.s, x.a, x.w, x.err ? 1 : 2]), prev: new Set(), pages: () => 1, onMark() {}, title: () => P.name + " · محفوظه من المصحف" });
 }

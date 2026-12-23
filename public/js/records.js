@@ -1,5 +1,5 @@
 // منطق السجلات: التقييم والمتوسطات والاختبارات والإحصاءات. دوال خالصة بلا DOM ولا شبكة
-import { SN, SA, SO, LN, PARTS, AYAT, PS, pn, cnt, spg, gid, seqOf, r1, juzRange, lvlRange, nextAfter, clamp, juzOfPage } from "./quran.js";
+import { SN, SA, SO, LN, PARTS, AYAT, PS, pn, cnt, spg, seg, gid, seqOf, r1, juzRange, lvlRange, nextAfter, clamp, juzOfPage } from "./quran.js";
 import { fmt, addD, weekStart, dayNo, today, hijri, nT } from "./dates.js";
 
 export const ATT = ["حاضر", "عن بعد", "غائب"], AWAY = ["غائب"];
@@ -73,22 +73,38 @@ export const dayGrade = e => { const v = gvAll(e); return v.length ? mean(v) : 0
 
 /* ——— الموضع في الحفظ ——— */
 export const sDir = s => s.dir === "up" ? "up" : "down";
-/* أبعد موضع بلغه الطالب: عدد الآيات من أول ترتيب الحفظ. الأبعد = أبعد سورة، ثم أبعد آية سُجّلت فيها */
-function memCount(s, rs) {
-  const up = sDir(s) === "up", mx = {};
-  const add = (su, ay) => { if (su >= 1 && su <= 114 && ay >= 1) mx[su] = Math.max(mx[su] || 0, Math.min(ay, SA[su - 1])); };
-  (rs || []).forEach(e => {
-    if (!e.surah || isAway(e)) return;
-    const a = e.surah, b = e.surah2 || e.surah;
-    if (a === b) add(a, e.to); else { add(a, SA[a - 1]); add(b, e.to); for (let i = Math.min(a, b) + 1; i < Math.max(a, b); i++) add(i, SA[i - 1]); }
-  });
-  const L = s.last || {}; if (L.surah && L.to) add(L.surah, L.to);
-  if (s.base) add(s.base.surah, s.base.to);
-  const ks = Object.keys(mx).map(Number); if (!ks.length) return 0;
-  const t = up ? Math.max(...ks) : Math.min(...ks);
-  return seqOf(sDir(s)).pos[gid(t, mx[t])] + 1;
+/* المحفوظ من المصحف. كل حفظ جديد يدل على أن ما قبله في ترتيب الطالب محفوظ، ولو حُفظ قبل بدء التسجيل، إلا سورة سُمّعت
+   بعيداً عن مساره (الفاتحة لمبتدئ يحفظ من الناس، أو الكهف لمن هو في جزء عمّ) فتُحسب وحدها ولا يُحسب ما قبلها.
+   المسار: أطول سلسلة تسجيلات تتقدم في ترتيب الحفظ، فإن قفزت فوق أكثر من LEAP صفحة لم تُسجّل فالجزء الأكثر تسجيلاً منها.
+   والموضع الذي يحدده المعلم بيده (base) يُلغي ما قبله ويُعادل BASE تسجيلات */
+const LEAP = 20, BASE = 10;
+function path(s, rs) {
+  const up = sDir(s) === "up", S = seqOf(sDir(s)), K = x => up ? x : 115 - x, mx = new Array(115).fill(0), best = [], b = s.base, L = s.last || {};
+  const add = (a, z, ay, w) => {                     // من السورة a إلى الآية ay من السورة z، ووزنها w في المسار
+    if (!(z >= 1 && z <= 114 && ay >= 1)) return;
+    const i = Math.min(K(a), K(z)), j = Math.max(K(a), K(z)), top = up ? j : Math.min(j, 113); let p = null;   // الفاتحة آخر ترتيب «من الناس»، والمبتدئ يحفظها أولاً
+    for (let k = i; k <= j; k++) mx[k] = K(k) === z ? Math.max(mx[k], Math.min(ay, SA[z - 1])) : SA[K(k) - 1];
+    if (!w || i > top) return;
+    for (let k = 1; k <= top; k++) if (best[k] && (!p || best[k].n >= p.n)) p = best[k];
+    best[top] = { k: top, w, n: w + (p ? p.n : 0), p };
+  };
+  const E = (rs || []).filter(e => e.surah && !isAway(e)).sort((x, y) => x.date < y.date ? -1 : 1), old = b ? E.filter(e => e.date < b.date) : [];
+  old.forEach(e => add(e.surah, e.surah2 || e.surah, e.to, 0)); if (b) add(b.surah, b.surah, b.to, BASE);
+  E.slice(old.length).forEach(e => add(e.surah, e.surah2 || e.surah, e.to, 1));
+  if (L.surah && L.to) add(L.surah, L.surah, L.to, mx[K(L.surah)] ? 0 : 1);
+  let x = null, top = 0, most = 0; best.forEach(c => { if (!x || c.n > x.n) x = c; });
+  for (let w = 0, end = x && x.k; x; x = x.p) {
+    w += x.w; const p = x.p;
+    if (!p || p.k < x.k && S.cum[S.pos[gid(K(x.k), 1)]] - S.cum[S.pos[SO[K(p.k)]] + 1] > LEAP) { if (w >= most) { most = w; top = end; } w = 0; end = p && p.k; }
+  }
+  let n = top ? S.pos[gid(K(top), mx[top])] + 1 : 0; if (!up && n === AYAT - SA[0]) n = AYAT;   // ختم من الناس إلى البقرة
+  const out = []; for (let k = top + 1; k < 115; k++) if (mx[k] && n < AYAT) out.push([K(k), mx[k]]);
+  return { S, n, out };                              // n = آيات المسار من أول الترتيب، out = ما حُفظ خارجه: [السورة، آخر آية]
 }
-export const cov = (s, rs) => { const n = memCount(s, rs); return n ? r1(seqOf(sDir(s)).cum[n]) : 0; };
+/* أبعد ما بلغه الطالب في مساره: عدد الآيات من أول ترتيب الحفظ */
+export const reach = (s, rs) => path(s, rs).n;
+/* صفحات المحفوظ */
+export const cov = (s, rs) => { const { S, n, out } = path(s, rs); return r1(out.reduce((v, [su, ay]) => v + seg(su, 1, ay), S.cum[n])); };
 export function sProg(s) {
   const L = s.last || {};
   if (s.mode === "level") return "مراجعة مستوى" + (L.lvl ? ": " + LN[L.lvl] : "");
@@ -103,7 +119,10 @@ export function deriveLast(old, rs, base, removed) {
   const n = S.find(e => e.surah), r = S.find(e => e.rFrom || (e.juzs && e.juzs.length));
   const useBase = base && base.surah && (!n || (base.date || "") > n.date);
   if (useBase) { L.surah = base.surah; L.to = base.to; }
-  else if (n) { const b = n.surah2 || n.surah; L.surah = b; L.to = n.to; if (n.surah === b) L.size = n.to - n.from + 1; else if (!L.size) L.size = 5; }
+  else if (n) {
+    const b = n.surah2 || n.surah, c = n.surah === b ? n.to - n.from + 1 : 0; L.surah = b; L.to = n.to;
+    if (c && (n.to < SA[b - 1] || !(L.size > c))) L.size = c; else if (!L.size) L.size = 5;   // بقية قصيرة أتمّت السورة لا تُصغّر مقداره المعتاد
+  }
   else if (removed && removed.surah && L.surah === (removed.surah2 || removed.surah) && L.to === removed.to) { delete L.surah; delete L.to; delete L.size; }
   if (r) {
     if (r.mode !== "hifz") L.rtype = r.rtype || "sard";
@@ -125,7 +144,7 @@ export function mkDraft(s, e) {
     note: e.note || "", rtype: e.rtype || "sard", juzs: e.juzs || [], att: attL(e.att), surah: e.surah || L.surah || 114, surah2: e.surah2 || e.surah || L.surah || 114,
     from: e.from || 1, to: e.to || 1, rFrom: e.rFrom || 114, rTo: e.rTo || 114, juz: e.juz || 30, lvl: e.lvl || L.lvl || 1, mk: Array.isArray(e.mk) ? e.mk.map(m => [...m]) : [] });
   let sur = L.surah || (sDir(s) === "up" ? 1 : 114), from = (L.to || 0) + 1;
-  if (L.surah && from > SA[sur - 1]) { sur = clamp(sDir(s) === "up" ? sur + 1 : sur - 1, 1, 114); from = 1; }
+  if (L.surah && from > SA[sur - 1]) [sur, from] = nextAfter(sDir(s), sur, SA[sur - 1]) || [sur, 1];
   const size = L.size || 5;
   return fixR({ mode: s.mode || "hifz", att: "حاضر", surah: sur, surah2: sur, from, to: clamp(from + size - 1, from, SA[sur - 1]),
     rFrom: L.rFrom || sur, rTo: L.rTo || sur, juz: L.juz || 30, gNew: "", gRev: "", didNew: (s.mode || "hifz") === "hifz", didRev: false, didEx: false, ex: [], note: "",
@@ -237,8 +256,9 @@ function heard(e) {
 }
 /* لكل صفحة: m = نصيب المحفوظ منها (0..1)، d = أيام منذ آخر سماع لأقدم آية محفوظة فيها (null = لم تُسمع منذ بدء التسجيل)، k = عدد العلامات */
 export function mushafMap(s, rs, now = today()) {
-  const n = memCount(s, rs), S = seqOf(sDir(s)), mem = new Uint8Array(AYAT + 1), last = new Int32Array(AYAT + 1), errs = {};
+  const { S, n, out } = path(s, rs), mem = new Uint8Array(AYAT + 1), last = new Int32Array(AYAT + 1), errs = {};
   for (let i = 0; i < n; i++) mem[S.seq[i]] = 1;
+  out.forEach(([su, ay]) => mem.fill(1, gid(su, 1), gid(su, ay) + 1));
   rs.forEach(e => {
     const t = dayNo(e.date);
     heard(e).forEach(([a, b]) => { for (let g = a; g <= b; g++) if (last[g] < t) last[g] = t; });
@@ -250,8 +270,10 @@ export function mushafMap(s, rs, now = today()) {
     for (let g = PS[p]; g < PS[p + 1]; g++) { if (mem[g]) { c++; old = Math.min(old, last[g]); } k += errs[g] || 0; }
     P.push({ p: p + 1, m: c / tot, d: c ? (old ? T - old : null) : null, k });
   }
-  return { P, n, mem, last, T };
+  return { P, mem, last, T };
 }
+/* الآيات المحفوظة المتصلة في المصحف، كأزواج [من، إلى] */
+export function memRuns(map) { const R = []; for (let g = 1; g <= AYAT; g++) if (map.mem[g]) { const a = g; while (map.mem[g + 1]) g++; R.push([a, g]); } return R; }
 /* نصيب المحفوظ من كل جزء (بتقسيم صفحات المصحف): 30 قيمة من 0 إلى 1 */
 export function juzFill(map) { const a = new Array(30).fill(0), n = new Array(30).fill(0); map.P.forEach(x => { const j = juzOfPage(x.p) - 1; a[j] += x.m; n[j]++; }); return a.map((v, i) => v / n[i]); }
 /* درجة التماسك للعرض: 3 = خلال أسبوعين، 2 = خلال 45 يوماً، 1 = أقدم أو لم تُسمع */

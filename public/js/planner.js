@@ -2,7 +2,7 @@
 // الوحدة: صفحات مصحف المدينة (604). الهوامش: بعد كل جزء، وبعد كل مستوى (المستويات نفسها في التطبيق). دوال خالصة بلا DOM
 import { SN, SA, LN, PARTS, AYAT, gid, sa, seqOf, r1, clamp } from "./quran.js";
 import { addD, dow, fmt, weekStart, today, dyT, nT, wkG, pgT } from "./dates.js";
-import { isAway, GR } from "./records.js";
+import { reach, GR } from "./records.js";
 
 const N = AYAT;
 export const JPG = 604 / 30;
@@ -113,8 +113,7 @@ export function planStatus(s, rs, at) {
   if (at < pl.start) return { k: "wait", txt: "تبدأ " + fmt(pl.start, { day: "numeric", month: "short" }) };
   const x = runFor(pl); if (!x) return null; const { r, B } = x, S = r.S;
   let exp = r.p0; for (const se of B.sess) { if (se.d > at) break; if (se.pg) exp = se.to; }
-  let act = -1; (rs || []).forEach(e => { if (!e.surah || e.date > at || isAway(e)) return; const b = e.surah2 || e.surah, t = Math.min(e.to, SA[b - 1]); if (!(t >= 1)) return; act = Math.max(act, S.pos[gid(b, t)] + 1); });
-  if (act < 0) act = r.p0;
+  const act = reach({ dir: pl.dir }, (rs || []).filter(e => e.date <= at)) || r.p0;
   const mc = Math.max(1, (pl.mem || []).filter(Boolean).length), wk = pl.paceU === "day" ? +pl.pace * mc : +pl.pace, daily = wk / mc;
   if (act >= r.gI) return { k: "done", txt: "أتمّ الخطة" };
   const d = S.cum[act] - S.cum[exp], dd = Math.max(1, Math.round(Math.abs(d) / daily));
@@ -142,7 +141,7 @@ export function planToday(s, date, rec) {
   if (date < pl.start) return { st, txt: "تبدأ الخطة " + fmt(pl.start) };
   const se = B.sess.find(x => x.d === date), h = (pl.hol || []).find(x => date >= x.a && date <= x.b);
   let exp = r.p0; for (const x of B.sess) { if (x.d > date) break; if (x.pg) exp = x.to; }
-  let act = r.p0; rs.forEach(e => { const b = e.surah2 || e.surah, t = Math.min(e.to, SA[b - 1]); if (t >= 1) act = Math.max(act, S.pos[gid(b, t)] + 1); });
+  const act = Math.max(r.p0, reach({ dir: pl.dir }, rs));
   const txt = h ? "إجازة: " + (h.n || "إجازة") : se ? (se.pg ? rt(S, se.f, se.to) + " · " + pgT(se.pg) + (se.rev ? " + " + se.rev : "") : se.rev || "مراجعة") : r.end && date > r.end ? "انتهت الخطة" : "لا تسميع في الخطة هذا اليوم";
   return { st, txt, rev: !!(se && se.rev && !se.pg), end: exp > act && exp > 0 ? sa(S.seq[exp - 1]) : null, endTxt: exp > act ? rt(S, act, exp) : "" };
 }
