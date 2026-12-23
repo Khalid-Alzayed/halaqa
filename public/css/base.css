@@ -92,6 +92,7 @@ select:focus,input:focus,textarea:focus{outline:0;border-color:var(--pri);box-sh
 /* تنبيه */
 .toast{position:fixed;z-index:80;left:50%;bottom:calc(var(--navH) + 14px);max-width:calc(100vw - 24px);width:max-content;display:flex;align-items:center;gap:4px;padding:6px 18px;min-height:48px;border-radius:14px;background:#2E1F16;color:#FBF3E9;border:1px solid rgb(251 243 233/.16);font-weight:500;box-shadow:0 10px 30px rgb(0 0 0/.3);opacity:0;pointer-events:none;transform:translate(-50%,14px);transition:opacity 200ms var(--eo),transform 200ms var(--eo)}
 .in-mushaf .toast{bottom:calc(150px + env(safe-area-inset-bottom))}.toast.show{opacity:1;pointer-events:auto;transform:translate(-50%,0);transition-duration:320ms}
+.sheet .toast{top:calc(12px + env(safe-area-inset-top));bottom:auto;transform:translate(-50%,-14px)}.sheet .toast.show{transform:translate(-50%,0)}
 .toast span{flex:1;line-height:1.45;padding-block:4px}
 .toast button{flex:none;min-height:44px;padding:0 12px;border:0;background:none;color:var(--goldLt);font-weight:700}
 

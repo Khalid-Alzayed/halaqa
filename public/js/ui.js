@@ -64,12 +64,13 @@ export const MARK = `<svg class="mk" viewBox="-0.2 -5.6 19.4 11.8" role="img" ar
 
 export const segBtn = (act, opts, val, cls = "") => `<div class="seg ${cls}" style="--n:${opts.length}" role="group">${opts.map(([v, t]) => `<button type="button" data-act="${act}" data-v="${esc(v)}" aria-pressed="${String(val) === String(v)}">${t}</button>`).join("")}</div>`;
 
-/* تنبيه مع زر اختياري (تراجع/مشاركة) */
+/* تنبيه مع زر اختياري (تراجع/مشاركة). الورقة المفتوحة فوق كل الصفحة، فيُعرض داخلها وإلا اختفى خلفها */
 let tt = 0;
 export function toast(text, actions = [], ms) {
-  let e = $("#toast");
+  const e = $("#toast"), host = [...document.querySelectorAll("dialog.sheet.in")].pop() || document.body;
+  if (e.parentNode !== host) { e.classList.remove("show"); host.append(e); void e.offsetWidth; }
   e.innerHTML = `<span>${esc(text)}</span>` + actions.map((a, i) => `<button type="button" data-i="${i}">${esc(a.label)}</button>`).join("");
-  e.onclick = ev => { const b = ev.target.closest("button"); if (!b) return; e.classList.remove("show"); actions[+b.dataset.i].run(); };
+  e.onclick = ev => { ev.stopPropagation(); const b = ev.target.closest("button"); if (!b) return; e.classList.remove("show"); actions[+b.dataset.i].run(); };
   e.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => e.classList.remove("show"), ms || (actions.length ? 5200 : 2200));
 }
 export const buzz = p => { try { if (!RM.matches) navigator.vibrate?.(p); } catch (e) { /* غير مدعوم */ } };
@@ -81,7 +82,7 @@ export function sheet({ title, html, cls = "", onClose, onClick, onInput }) {
   const body = d.querySelector(".sh-b"); body.innerHTML = html;
   document.body.append(d); d.showModal(); requestAnimationFrame(() => d.classList.add("in"));
   let shut = false;
-  const close = fast => { if (shut) return; shut = true; d.classList.remove("in"); onClose?.(); setTimeout(() => { d.close(); d.remove(); }, fast || RM.matches ? 0 : 240); };
+  const close = fast => { if (shut) return; shut = true; const t = $("#toast", d); if (t) document.body.append(t); d.classList.remove("in"); onClose?.(); setTimeout(() => { d.close(); d.remove(); }, fast || RM.matches ? 0 : 240); };
   d.addEventListener("cancel", e => { e.preventDefault(); close(true); });
   d.addEventListener("click", e => { if (e.target === d || e.target.closest("[data-x]")) return close(); onClick?.(e, close); });
   if (onInput) d.addEventListener("input", onInput);
