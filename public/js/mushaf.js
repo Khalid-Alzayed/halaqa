@@ -35,7 +35,7 @@ export async function openMushaf(o) {
   sc.childNodes.forEach(n => M.io.observe(n));
   const r = o.range(); const g0 = o.at || (r[0] ? r[0][0] : 1); show(pageFor(g0)); foot();
   let t = 0; sc.addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(head, 60); }, { passive: true });
-  sc.addEventListener("click", word); M.rs = new ResizeObserver(() => { if (!M) return; sc.querySelectorAll(".mp").forEach(n => n.firstChild && fit(n)); show(M.cur); }); M.rs.observe(sc);
+  sc.addEventListener("click", word); M.rs = new ResizeObserver(() => { if (!M) return; sc.querySelectorAll(".mp").forEach(n => n.firstChild && (fit(n), seek(n))); show(M.cur); }); M.rs.observe(sc);
 }
 export const mushafOpen = () => !!M;
 export function closeMushaf(silent) {
@@ -59,17 +59,19 @@ function fill(n, p) {
       return `<span class="w${out}${t ? " t" + t : ""}${M.prev.has(k) ? " was" : ""}" data-w="${k}">${w.t}</span>` + (w.end ? ` <span class="ay${out}" data-g="${w.g}" role="button" aria-label="آية ${a}">${aNum(a)}</span>` : "");
     }).join(" ") + "</span></div>";
   });
-  n.innerHTML = `<div class="mi${p < 3 ? " short" : ""}">${h}</div>`; fit(n);
+  n.innerHTML = `<div class="mi${p < 3 ? " short" : ""}">${h}</div>`; fit(n); seek(n);
 }
-/* حجم الخط من عرض الصفحة، ثم يُمدّ كل سطر إلى الحافتين. السطر القصير (آخر سورة قصيرة) يبقى في الوسط */
+/* حجم الخط من مقاس الصفحة لتظهر كلها، ولا يقل على الحاسوب عن 22 فتُمرَّر. ثم يُمدّ كل سطر إلى الحافتين، والسطر القصير (آخر سورة قصيرة) يبقى في الوسط */
 function fit(n) {
   const box = n.firstChild, W = box.clientWidth - 2, rows = box.querySelectorAll(".ml"); if (!W) return;
-  const H = n.clientHeight; let fs = Math.min(W / 16.2, H / 15 / 1.62); if (p3(n)) fs = Math.min(W / 13, H / 13);
+  const H = n.clientHeight; let fs = Math.min(W / 16.2, Math.max(DESK.matches ? 22 : 0, H / 15.1 / 1.62)); if (p3(n)) fs = Math.min(W / 13, H / 13.4);
   box.style.fontSize = fs + "px";
   const ws = [...rows].map(r => { const s = r.firstChild; s.style.cssText = ""; return s.getBoundingClientRect().width + s.childElementCount * fs * .1; }), big = Math.max(...ws);
-  if (big > W) { fs *= W / big; box.style.fontSize = fs + "px"; } const k = big > W ? W / big : 1, full = Math.min(W, big * k);
+  if (big > W) { fs *= W / big; box.style.fontSize = fs + "px"; } const k = big > W ? W / big : 1, full = Math.min(W, big * k); box.style.setProperty("--lw", full + "px");
   rows.forEach((r, i) => { const w = ws[i] * k, s = r.firstChild; r.classList.toggle("j", w > full * .74 && !p3(n)); s.style.width = r.classList.contains("j") ? full + "px" : ""; });
 }
+/* إن لم تتسع الشاشة للصفحة كلها فأول ما يظهر منها موضع التسميع */
+function seek(n) { const w = n.scrollHeight > n.clientHeight + 2 && $(".w:not(.o)", n); if (w) n.scrollTop += w.getBoundingClientRect().top - n.getBoundingClientRect().top - n.clientHeight * .25; }
 const p3 = n => +n.dataset.p < 3;
 /* إعادة تلوين ما ظهر بعد تغيّر المدى أو العلامات */
 export function repaintMushaf(o) {
