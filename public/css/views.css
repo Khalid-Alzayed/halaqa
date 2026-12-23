@@ -110,7 +110,6 @@ th{font-weight:500;color:var(--mute);text-align:start;white-space:nowrap;padding
 @media(min-width:700px){.bar{grid-template-columns:minmax(0,1fr) 200px 280px}.bar:not(:has(select)){grid-template-columns:minmax(0,1fr) 280px}.dir,.pls{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}.btns>.btn{flex:none}dialog .btns>.btn,.resc .btns>.btn,.lg .btns>.btn{flex:1}}
 @media(min-width:1000px){
   .wrap{padding:30px 34px 48px;gap:18px}.vh h1{font-size:36px}
-  #app:not(.side) #mushaf{inset-inline-end:0}
   .hero{grid-template-columns:auto minmax(0,1fr);gap:0 44px;padding:0 46px 34px;border-radius:0}.hero>header{grid-column:1/-1;padding:20px 0 0}.h-r{width:300px;margin:0}.h-x{justify-items:start;text-align:start;align-content:center;padding:0;max-width:620px}.h-x h1{font-size:40px}.h-s>div:first-child{padding-inline-start:0}.h-s>div{padding-inline-start:20px}.h-a{justify-content:start}.h-a .btn{flex:none}.h-a .gold{flex-basis:auto;min-height:48px;padding-inline:26px}
   .cards{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.wide{grid-column:1/-1}.cardx{padding:24px}.tw{margin-inline:-24px;padding-inline:24px}
   .pled{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:22px}.pcol{gap:18px}.pbar{display:none}.rcol{position:sticky;top:24px}.resc .big{font-size:36px}.g2:has(.stp){grid-template-columns:1fr 1fr;align-items:center}.vh .nm{font-size:32px}.mng{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}.mng>.col{display:grid;gap:18px;align-content:start}

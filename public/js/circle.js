@@ -1,4 +1,5 @@
-// شاشة الحلقة: الطلاب صفاً صفاً بأسمائهم الكاملة، وفوقهم وردة الحلقة تُضيء بتلة لكل من سُجّل، وتحتهم شريط ثابت بمن عليه الدور
+// شاشة الحلقة: الطلاب صفاً صفاً بأسمائهم الكاملة، ووردة الحلقة تُضيء بتلة لكل من سُجّل، ومعهما من عليه الدور.
+// على الجوال صفحة واحدة: الوردة في رأسها، والدور في شريط ثابت أسفلها. وعلى الحاسوب كتاب مفتوح: الأسماء في اليمنى، واليوم وصاحب الدور في اليسرى
 import { $, esc, ic, toast, sheet, confirmSheet, buzz, DESK, RM } from "./ui.js";
 import { S, saveRecs, setDate, setHalaqa, halaqat } from "./store.js";
 import { fmt, hijri, today, addD, snap, stT, stG, nT } from "./dates.js";
@@ -23,24 +24,25 @@ function nextUp(s) {
 export const nextOf = id => { const L = S.students, i = L.findIndex(s => s.id === id); return [...L.slice(i + 1), ...L.slice(0, Math.max(0, i))].find(s => !S.day[s.id]) || null; };
 const turnOf = () => { const s = S.stu(focusId); return s && !S.day[s.id] ? s : nextOf(focusId); };
 const count = () => S.students.filter(s => S.day[s.id]).length;
-/* نافذة الأيام على الشاشات الواسعة: آخر أيام الحلقة، أو حول اليوم المعروض إن كان أقدم */
-function days() {
-  const t = snap(today(), -1); let end = S.date > t ? S.date : t; const L = [];
-  let back = 0; for (let d = end; d > S.date && back < 40; d = snap(addD(d, -1), -1)) back++;
-  if (back > 9) { end = S.date; for (let i = 0; i < 5; i++) end = snap(addD(end, 1), 1); }
-  for (let d = end; L.length < 13; d = snap(addD(d, -1), -1)) L.unshift(d); return L;
-}
-const frac = d => { const m = S.hist[d]; return m && S.students.length ? S.students.filter(s => m[s.id]).length / S.students.length : 0; };
 
 /* ——— الأجزاء ——— */
 const rose = () => rosette(S.students.map(s => { const e = S.day[s.id]; return mode && picks.has(s.id) ? "abs" : e ? isAway(e) ? "abs" : "on" : ""; }));
 const ASK = "اضغط على اسم كل غائب، ثم احفظ مرة واحدة.";
 const blooming = () => Date.now() - cheer < 2600 ? " cheer" : "";
-function dateBar(t) {
+const logo = c => `<img class="s-logo" src="assets/logo-${c}.png" width="892" height="227" alt="حلقات جامع العجلان لتحفيظ القرآن الكريم وعلومه">`;
+/* تذييل صفحتي الكتاب: الشعار البني على الورق الفاتح والأبيض على الداكن، ويُظهر CSS أحدهما */
+const foot = (h = "") => `<div class="ft">${h}${logo("brown")}${logo("white")}</div>`;
+function name() {
+  const t = `<span>حلقة ${esc(S.tName(S.hid))}</span>`;
+  return halaqat().length > 1 ? `<button type="button" class="hq" data-act="hq">${t}${ic("down")}</button>` : `<span class="hq">${t}</span>`;
+}
+const notes = () => (S.demo ? `<p class="s-off">${ic("ring")}<span>حلقة تجريبية بأسماء مختلقة. لا يُحفظ منها شيء.</span></p>` : "")
+  + (S.box.length || (!S.online && S.known) ? `<p class="s-off" role="status">${ic("cloud")}<span>${S.box.length ? `${nT(S.box.length, ["تسجيل واحد محفوظ", "تسجيلان محفوظان", "تسجيلات محفوظة", "تسجيلاً محفوظاً"])} على جهازك حتى يعود الاتصال` : "لا يوجد اتصال، والتسجيل يعمل"}</span></p>` : "");
+function dateBar(t, h) {
   const step = (d, i, w) => `<button type="button" class="dnav" data-act="day" data-v="${d}" aria-label="اليوم ${w}، ${esc(fmt(d))}"${d > t ? " disabled" : ""}>${ic(i)}<span>${w}</span></button>`;
   return `<div class="s-date">${step(snap(addD(S.date, -1), -1), "right", "السابق")}
-    <div class="d-mid"><label class="d-pick"><h1>${esc(fmt(S.date))}</h1>${ic("cal")}<input type="date" id="dPick" value="${S.date}" max="${t}" aria-label="اختر تاريخاً"></label>
-    ${S.date === t ? `<p>${t === today() ? "اليوم · " : ""}${esc(hijri(S.date))}</p>` : `<button type="button" class="d-back" data-act="day" data-v="${t}">العودة إلى ${t === today() ? "اليوم" : "آخر يوم"}</button>`}</div>
+    <div class="d-mid"><label class="d-pick"><${h}>${esc(fmt(S.date))}</${h}>${ic("cal")}<input type="date" id="dPick" value="${S.date}" max="${t}" aria-label="اختر تاريخاً"></label>
+    ${S.date === t || h === "h2" ? `<p>${S.date === today() ? "اليوم · " : ""}${esc(hijri(S.date))}</p>` : ""}${S.date === t ? "" : `<button type="button" class="d-back" data-act="day" data-v="${t}">العودة إلى ${t === today() ? "اليوم" : "آخر يوم"}</button>`}</div>
     ${step(snap(addD(S.date, 1), 1), "left", "التالي")}</div>`;
 }
 function sum(n, N) {
@@ -59,49 +61,48 @@ function rows() {
     const txt = mode ? e && !away ? ["سُجّل حاضراً"] : [] : e ? away ? e.note ? ["ملاحظة: " + e.note] : [] : summary(e).split(" · ") : nextUp(s).split(" · ");
     const body = `${star(mode ? pick ? "✕" : e && !away ? ic("check") : i + 1 : e ? away ? "✕" : ic("check") : i + 1)}<span class="rn"><b>${esc(s.name)}${p ? ` <span class="tag ${p.k}">${stShort[p.k]}</span>` : ""}</b>${txt.length ? `<small>${txt.map(x => `<span>${esc(x)}</span>`).join(" ")}</small>` : ""}</span>`;
     return `<li data-k="r${id}" class="${cls}">${mode ? `<button type="button" class="rb" data-act="pick" data-id="${id}" aria-pressed="${pick}"${e && !away ? " disabled" : ""}>${body}${e && !away ? "" : `<span class="chk">${pick ? "غائب" : ""}<i>${pick ? ic("check") : ""}</i></span>`}</button>`
-      : `<button type="button" class="rb" data-act="open" data-id="${id}">${body}${away ? `<span class="tag bad">${esc(attL(e.att))}</span>` : !e && S.canW ? '<span class="go">تسميع</span>' : ""}</button>${e && S.canW ? `<button type="button" class="rs" data-act="share" data-id="${id}" aria-label="إرسال تسجيل ${esc(s.name)} إلى ولي أمره">${ic("share")}<span>إرسال</span></button>` : ""}`}</li>`; }).join("")}</ul>`;
+      : `<button type="button" class="rb" data-act="open" data-id="${id}">${body}${away ? `<span class="tag bad">${esc(attL(e.att))}</span>` : !e && S.canW ? `<span class="go">${session.id === s.id ? "يسمّع الآن" : "تسميع"}</span>` : ""}</button>${e && S.canW ? `<button type="button" class="rs" data-act="share" data-id="${id}" aria-label="إرسال تسجيل ${esc(s.name)} إلى ولي أمره">${ic("share")}<span>إرسال</span></button>` : ""}`}</li>`; }).join("")}</ul>`;
 }
-/* من عليه الدور: شريط ثابت أسفل الشاشة على الجوال، وفي العمود الجانبي على الشاشات الواسعة */
+/* من عليه الدور: شريط ثابت بني أسفل الشاشة على الجوال، وفي الصفحة اليسرى على الحاسوب */
 function turn() {
+  const main = DESK.matches ? "btn" : "btn gold", side = DESK.matches ? "btn ghost sm" : "btn glass sm";
   const box = (k, small, b, p, btns) => `<div class="turn"><div class="who" data-k="${k}">${small ? `<small>${small}</small>` : ""}<b>${b}</b>${p ? `<p>${p}</p>` : ""}</div>${btns ? `<div class="tb">${btns}</div>` : ""}</div>`;
-  if (mode) return box("att", "", picks.size ? "الغائبون: " + picks.size : "لم تختر أحداً بعد", ASK, `<button type="button" class="btn gold" data-act="attOk">حفظ الغياب</button><button type="button" class="btn glass sm" data-act="attX">إلغاء</button>`);
+  if (mode) return box("att", "", picks.size ? "الغائبون: " + picks.size : "لم تختر أحداً بعد", ASK, `<button type="button" class="${main}" data-act="attOk">حفظ الغياب</button><button type="button" class="${side}" data-act="attX">إلغاء</button>`);
   if (!S.canW) return box("ro", "", "هذه ليست حلقتك، للعرض فقط", "", "");
-  const s = turnOf(); if (!s) return box("end", "", "اكتملت الحلقة، ما شاء الله", "", `<button type="button" class="btn gold" data-act="dayMenu">ملخص اليوم</button>`);
-  return box("w" + esc(s.id), "الدور على", esc(s.name), esc(nextUp(s)), `<button type="button" class="btn gold" data-act="open" data-id="${esc(s.id)}">ابدأ التسميع</button><button type="button" class="btn glass sm" data-act="absent" data-id="${esc(s.id)}">غائب</button>`);
+  const s = turnOf(); if (!s) return box("end", "", "اكتملت الحلقة، ما شاء الله", "", `<button type="button" class="${main}" data-act="dayMenu">ملخص اليوم</button>`);
+  return box("w" + esc(s.id), "الدور على", esc(s.name), esc(nextUp(s)), `<button type="button" class="${main}" data-act="open" data-id="${esc(s.id)}">ابدأ التسميع</button><button type="button" class="${side}" data-act="absent" data-id="${esc(s.id)}">غائب</button>`);
 }
-/* العمود الجانبي على الشاشات الواسعة حين لا يكون طالب مفتوحاً */
+const body = N => !S.loaded || (N && !S.known) ? wait() : N ? rows() : `<div class="s-empty">${rosette(["", "", "", "", "", "", "", ""])}<h2>حلقتك تنتظر طلابها</h2><p>ألصق أسماء الطلاب مرة واحدة، ويظهر كل واحد في صف باسمه.</p>${S.canW ? '<a class="btn gold" href="#manage">أضف الطلاب</a>' : ""}</div>`;
+/* الكتاب المفتوح. الصفحة اليمنى في #view: اسم الحلقة وصفوف الطلاب، ويحل المصحف محلها أثناء التسميع */
+const right = N => `<section class="home"><div class="leaf"><div class="fr"><header class="band">${miniRose(1)}<h1>${name()}</h1>${miniRose(1)}</header>${body(N)}${foot()}</div><div class="offs">${notes()}</div></div></section>`;
+/* والصفحة اليسرى في #session ما دام لا يوجد طالب مفتوح: اليوم، ووردة الحلقة، وصاحب الدور */
 export function idle() {
-  const n = count(), N = S.students.length;
-  return `<div class="idle${n === N ? " full" : ""}${blooming()}"><div class="big">${rose()}<div class="big-c">${mode ? `<b>${picks.size}</b><small>غائب</small>` : `<b>${n}</b><small>من ${N}</small>`}</div></div>${turn()}</div>`;
+  const n = count(), N = S.students.length, ready = N && S.known;
+  return `<div class="leaf idle${ready && n === N ? " full" : ""}${blooming()}"><div class="fr"><div class="band">${dateBar(snap(today(), -1), "h2")}</div>
+    <div class="mid"><div class="hub">${N ? rose() : rosette(Array(12).fill(""))}${ready ? `<div class="hub-c">${mode ? `<b>${picks.size}</b><small>غائب</small>` : `<b>${n}</b><small>من ${N}</small>`}</div>` : ""}</div>${ready ? turn() : ""}</div>
+    ${foot(ready ? tools(n, N) : "")}</div></div>`;
 }
 
 export const circle = {
   title: "الحلقة", dark: true, side: true,
   html() {
     if (!pinned || !S.stu(focusId)) { focusId = (S.students.find(s => !S.day[s.id]) || S.students[0] || {}).id || null; pinned = S.seen.has(S.date); }
-    const n = count(), N = S.students.length, t = snap(today(), -1), many = halaqat().length > 1, ready = N && S.known, desk = DESK.matches, key = S.hid + S.date + "|";
+    const n = count(), N = S.students.length, ready = N && S.known, key = S.hid + S.date + "|";
     /* الاحتفال عند اكتمال الحلقة أمام المعلم فقط، لا عند فتح يوم مكتمل */
     if (ready) { if (n === N && last === key + (N - 1)) { cheer = Date.now(); buzz([30, 60, 30, 60, 120]); } last = key + n; }
+    if (DESK.matches) return right(N);
     return `<section class="stage home">
       <div class="hall">
-        <header class="s-top">
-          ${many ? `<button type="button" class="hq" data-act="hq"><span>حلقة ${esc(S.tName(S.hid))}</span>${ic("down")}</button>` : `<span class="hq"><span>حلقة ${esc(S.tName(S.hid))}</span></span>`}
-          <img class="s-logo" src="assets/logo-white.png" width="892" height="227" alt="حلقات جامع العجلان لتحفيظ القرآن الكريم وعلومه">
-        </header>
-        ${desk ? `<div class="days" id="days">${days().map(d => `<button type="button" data-k="d${d}" data-act="day" data-v="${d}" aria-pressed="${d === S.date}" aria-label="${esc(fmt(d))}">${miniRose(frac(d))}<b>${esc(fmt(d, { weekday: "long" }))}</b><small>${esc(fmt(d, { day: "numeric" }))}</small></button>`).join("")}</div>` : ""}
-        <div class="s-bar">${dateBar(t)}${ready && desk ? tools(n, N) : ""}</div>
-        ${S.demo ? `<p class="s-off">${ic("ring")}<span>حلقة تجريبية بأسماء مختلقة. لا يُحفظ منها شيء.</span></p>` : ""}
-        ${S.box.length || (!S.online && S.known) ? `<p class="s-off" role="status">${ic("cloud")}<span>${S.box.length ? `${nT(S.box.length, ["تسجيل واحد محفوظ", "تسجيلان محفوظان", "تسجيلات محفوظة", "تسجيلاً محفوظاً"])} على جهازك حتى يعود الاتصال` : "لا يوجد اتصال، والتسجيل يعمل"}</span></p>` : ""}
-        ${ready && !desk ? sum(n, N) + tools(n, N) : ""}
+        <header class="s-top">${name()}${logo("white")}</header>
+        <div class="s-bar">${dateBar(snap(today(), -1), "h1")}</div>
+        ${notes()}
+        ${ready ? sum(n, N) + tools(n, N) : ""}
       </div>
-      ${!S.loaded || (N && !S.known) ? wait()
-        : !N ? `<div class="s-empty">${rosette(["", "", "", "", "", "", "", ""])}<h2>حلقتك تنتظر طلابها</h2><p>ألصق أسماء الطلاب مرة واحدة، ويظهر كل واحد في صف باسمه.</p>${S.canW ? '<a class="btn gold" href="#manage">أضف الطلاب</a>' : ""}</div>`
-        : rows()}
-      ${ready && !desk ? `<div class="dock">${turn()}</div>` : ""}
+      ${body(N)}
+      ${ready ? `<div class="dock">${turn()}</div>` : ""}
     </section>`;
   },
   mounted(el) {
-    const d = $("#days", el), cur = d && $("[aria-pressed=true]", d); if (cur && d.dataset.at !== S.date) { d.dataset.at = S.date; d.scrollLeft = cur.offsetLeft - (d.clientWidth - cur.offsetWidth) / 2; }
     if (seek) { seek = false; reveal(el); }
   },
   unmount() { mode = ""; picks.clear(); },
@@ -124,11 +125,12 @@ export const circle = {
 };
 function reveal(el) {
   const id = session.id || turnOf()?.id, r = id && $(`[data-k="r${CSS.escape(id)}"]`, el); if (!r) return;
-  const desk = DESK.matches, a = r.getBoundingClientRect(), bot = desk ? innerHeight : $(".dock", el)?.getBoundingClientRect().top || innerHeight;
-  if (a.top < 60 || a.bottom > bot - 8) (desk ? $("#view") : window).scrollBy({ top: (a.top + a.bottom) / 2 - bot / 2, behavior: RM.matches || document.documentElement.classList.contains("in-session") ? "instant" : "smooth" });
+  /* الصفوف على الحاسوب تُمرَّر داخل صفحتها، وعلى الجوال مع الشاشة كلها */
+  const list = DESK.matches && r.parentNode, a = r.getBoundingClientRect(), b = list ? list.getBoundingClientRect() : { top: 0, bottom: $(".dock", el)?.getBoundingClientRect().top || innerHeight };
+  if (a.top < b.top + (list ? 0 : 60) || a.bottom > b.bottom - (list ? 0 : 8)) (list || window).scrollBy({ top: (a.top + a.bottom - b.top - b.bottom) / 2, behavior: RM.matches || document.documentElement.classList.contains("in-session") ? "instant" : "smooth" });
 }
 const wait = () => `<div class="s-wait">${S.online && !S.trouble ? '<div class="spin"></div>' : `<p>${S.online ? "الخادم لا يجيب الآن. تُعاد المحاولة تلقائياً." : S.loaded ? "تسجيلات هذا اليوم ليست على جهازك. تظهر حين يعود الاتصال." : "لا يوجد اتصال. تظهر الحلقة حين يعود."}</p>`}</div>`;
-function go(d) { session.close(true); focusId = null; pinned = false; mode = ""; setDate(d); (DESK.matches ? $("#view") : window).scrollTo(0, 0); }
+function go(d) { session.close(true); focusId = null; pinned = false; mode = ""; setDate(d); (DESK.matches ? $("#view .rows") : window)?.scrollTo(0, 0); }
 function absent(ids) {
   const prev = ids.map(id => ({ sid: id, date: S.date, rec: S.day[id] || null })), items = ids.map(id => { const s = S.stu(id); return { sid: id, date: S.date, rec: toRec(s, { ...mkDraft(s, null), att: "غائب" }, S.date, S.hid) }; });
   saveRecs(items); buzz(12); circle.focusOn((nextOf(ids[ids.length - 1]) || {}).id || ids[0]); circle.repaint();

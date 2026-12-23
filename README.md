@@ -28,8 +28,8 @@ Open the app and choose «جرّب التطبيق ببيانات تجريبية�
 |---|---|
 | `src/index.js`, `src/api.js` | The Worker and its API. Every write is checked here: who may edit which halaqa, and which copy of a record is newer |
 | `public/js/main.js` | Start-up and navigation between the five sections |
-| `public/js/circle.js`, `rosette.js` | The home screen: a row for each student, the rosette with a petal for each of them, whose turn it is, quick absence |
-| `public/js/session.js`, `mushaf.js` | Recording a student, and the mushaf with word marking |
+| `public/js/circle.js`, `rosette.js` | The home screen: a row for each student, the rosette with a petal for each of them, whose turn it is, quick absence. One page on phones; from 1000px wide an open book, with the names on the right page and the day and the turn on the left |
+| `public/js/session.js`, `mushaf.js` | Recording a student, and the mushaf with word marking. On computers they are the left and the right page of the book |
 | `public/js/students.js`, `reports.js`, `plan.js`, `manage.js` | Directory and student page, reports, plans, management |
 | `public/js/store.js` | Data: the server, the copy on the device, and the outbox that keeps recordings until the connection is back |
 | `public/js/records.js`, `planner.js`, `quran.js`, `dates.js` | All the calculations, with no screen code. The Worker uses `records.js` too |

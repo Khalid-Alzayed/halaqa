@@ -24,7 +24,7 @@ export function rosette(states, { R = 100, lace = true, cls = "" } = {}) {
 }
 /* نجمة ربع الحزب: مربعان متداخلان، في مربع 100×100 */
 export const STAR = "M" + Array.from({ length: 16 }, (_, i) => { const r = i % 2 ? 35.6 : 46.5, a = i * Math.PI / 8; return (50 + r * Math.cos(a)).toFixed(1) + " " + (50 + r * Math.sin(a)).toFixed(1); }).join("L") + "Z";
-/* نسخة مصغّرة لشريط الأيام: ثماني بتلات تُملأ بالنسبة */
+/* نسخة مصغّرة للزينة وقائمة الحلقات: ثماني بتلات تُملأ بالنسبة */
 export function miniRose(frac) {
   const m = 8, on = frac <= 0 ? 0 : Math.max(1, Math.round(frac * m)), G = geometry(m, 100);
   return `<svg class="mini" viewBox="-104 -104 208 208" aria-hidden="true">${G.petals.map((p, i) => `<path class="r-p${i < on ? " on" : ""}" d="${p.d}"/>`).join("")}</svg>`;

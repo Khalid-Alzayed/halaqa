@@ -1,4 +1,4 @@
-// جلسة التسميع: ملء الشاشة على الجوال، وبجانب الحلقة على الشاشات الواسعة
+// جلسة التسميع: ملء الشاشة على الجوال، وفي الصفحة اليسرى من الكتاب على الحاسوب
 import { $, esc, ic, morph, segBtn, toast, buzz, DESK, openLayer, dropLayer, shortNames } from "./ui.js";
 import { S, saveRecs, recsOf, onChange } from "./store.js";
 import { SN, SA, LN, LV, LT, PARTS, gid, sa, seqOf, spg, cnt, pageOf, clamp, seg as segPg, SO } from "./quran.js";
@@ -99,9 +99,9 @@ function exCard() {
 }
 function render() {
   const box = el(); if (!box) return; const s = id && S.stu(id);
-  if (!s) { if (DESK.matches && S.known && S.students.length) morph(box, idle()); else morph(box, ""); return; }
+  if (!s) return morph(box, DESK.matches ? idle() : "");
   const rec = S.day[id], away = isAway(d), nx = nextOf(id), p = s.plan && planToday(s, S.date, rec), n = S.students.filter(x => S.day[x.id]).length;
-  morph(box, `<div class="se" data-k="${esc(id)}"><header class="se-h">
+  morph(box, `<div class="se leaf" data-k="${esc(id)}"><header class="se-h">
       <button type="button" class="ib" data-act="close" aria-label="رجوع إلى الحلقة">${ic("x")}</button>
       <div class="se-n"><h2>${esc(s.name)}</h2><p>${esc(rec ? "سُجّل: " + summary(rec) : fmt(S.date))}</p></div>
       <div class="se-r" role="img" aria-label="سُجّل ${n} من ${S.students.length}">${rosette(S.students.map(x => S.day[x.id] ? isAway(S.day[x.id]) ? "abs" : "on" : ""), { lace: false })}</div></header>
@@ -147,6 +147,7 @@ export function initSession() {
     if (a === "del") return del(); if (a === "mushaf") return mushaf(v); if (a === "save") return save();
   });
   box.addEventListener("toggle", e => { if (e.target.dataset?.k === "man") manual = e.target.open; }, true);
+  box.addEventListener("change", e => { if (!d) circle.change(e); });
   box.addEventListener("input", e => {
     if (!d) return; const t = e.target;
     if ("note" in t.dataset) { d.note = t.value; return; }
