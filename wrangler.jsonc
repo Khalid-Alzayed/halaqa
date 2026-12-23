@@ -10,5 +10,8 @@
       // الصق هنا الـ Database ID من صفحة قاعدة D1 / paste your D1 Database ID here
       "database_id": "5caad5b5-77e9-4d6a-a909-1d57dd958a78"
     }
-  ]
+  ],
+  // معاينة طلبات الدمج: فارغة عمداً، فلا تصل معاينة إلى قاعدة بيانات المعلمين. ومن دون هذا السطر يفشل فحص Cloudflare على كل طلب دمج
+  // pull request previews: empty on purpose, so no preview can reach the teachers' database. Without this line the Cloudflare check fails on every pull request
+  "previews": {}
 }
