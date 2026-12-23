@@ -47,7 +47,7 @@ h1,h2,h3{font-family:var(--kufi);color:var(--head);font-weight:600;line-height:1
 #app{min-height:100dvh}
 #view{min-height:100dvh;padding-bottom:var(--navH);outline:none}
 #nav{position:fixed;z-index:20;inset:auto 0 0 0;height:var(--navH);padding:6px max(8px,env(safe-area-inset-right)) env(safe-area-inset-bottom);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line)}
-#nav a{display:grid;justify-items:center;align-content:center;gap:2px;color:var(--mute);text-decoration:none;font-size:12px;font-weight:500;border-radius:12px;transition:color 150ms ease,transform 140ms var(--eo)}
+#nav a{display:grid;justify-items:center;align-content:center;gap:2px;color:var(--mute);text-decoration:none;font-size:13px;font-weight:500;border-radius:12px;transition:color 150ms ease,transform 140ms var(--eo)}
 #nav a .ic{width:24px;height:24px}
 #nav a[aria-current=page]{color:var(--pri);font-weight:700}
 #nav a:active{transform:scale(.96)}

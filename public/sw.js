@@ -4,7 +4,7 @@
 const CACHE = "halaqa-shell", WAIT = 4000, EVERY = 30 * 60e3;
 const SHELL = ["./", "manifest.webmanifest", "favicon.png", "apple-touch-icon.png",
   ...["base", "circle", "session", "views", "print"].map(f => `css/${f}.css`),
-  ...["main", "ui", "store", "theme", "dates", "quran", "records", "planner", "rosette", "ring", "circle", "session", "mushaf", "share", "students", "reports", "plan", "manage", "login", "excel", "demo"].map(f => `js/${f}.js`),
+  ...["main", "ui", "store", "theme", "dates", "quran", "records", "planner", "rosette", "circle", "session", "mushaf", "share", "students", "reports", "plan", "manage", "login", "excel", "demo"].map(f => `js/${f}.js`),
   ...["halaqa-icon.svg", "halaqa-icon-512.png", "halaqa-mark-white.svg", "logo-brown.png", "logo-white.png"].map(f => `assets/${f}`),
   ...["400", "500", "700"].flatMap(w => ["arabic", "latin"].map(s => `fonts/ibm-plex-sans-arabic-${s}-${w}-normal.woff2`)), "fonts/reem-kufi-arabic-wght-normal.woff2", "fonts/reem-kufi-latin-wght-normal.woff2", "fonts/UthmanicHafs-v3.ttf", "data/mushaf.txt"];
 const url = p => new URL(p, self.registration.scope).href;

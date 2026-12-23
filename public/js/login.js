@@ -4,8 +4,8 @@ import { api, setToken, putDoc, S } from "./store.js";
 import { rosette } from "./rosette.js";
 
 const app = $("#app"), view = $("#view");
-/* المشهد نفسه الذي سيراه المعلم: حلقة تُضيء مقعداً بعد مقعد */
-const scene = (html, lit = 0) => `<section class="lg stage"><div class="lg-art" aria-hidden="true">${rosette(Array.from({ length: 12 }, (_, i) => i < lit ? "on" : ""))}</div><div class="lg-mark">${MARK}</div><div class="lg-box">${html}</div><img class="lg-logo" src="assets/logo-white.png" width="892" height="227" alt="حلقات جامع العجلان لتحفيظ القرآن الكريم وعلومه"></section>`;
+/* الوردة التي سيراها المعلم في حلقته، تُضيء بتلة بعد بتلة */
+const scene = (html, lit = 0) => `<section class="lg stage"><div class="lg-art" aria-hidden="true">${rosette(Array.from({ length: 12 }, (_, i) => (i + 6) % 12 < lit ? "on" : ""))}</div><div class="lg-mark">${MARK}</div><div class="lg-box">${html}</div><img class="lg-logo" src="assets/logo-white.png" width="892" height="227" alt="حلقات جامع العجلان لتحفيظ القرآن الكريم وعلومه"></section>`;
 let timer = 0;
 function show(html, start = 0) {
   app.classList.remove("boot"); app.classList.add("auth"); clearInterval(timer); let lit = start;

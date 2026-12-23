@@ -57,8 +57,7 @@
   #app.side:not(.auth,.boot){grid-template-columns:var(--navW) minmax(0,1fr) clamp(400px,34vw,500px)}
   #session{display:none;position:static;transform:none;visibility:visible;height:100dvh;overflow:hidden;transition:none;background:var(--bg)}
   .side #session{display:block}
-  .se-h{padding-block:18px;background:var(--card);color:var(--ink);border-bottom:1px solid var(--line)}.se-h .ib{background:var(--soft);color:var(--head)}.se-n h2{color:var(--head);font-size:24px}.se-n p{color:var(--mute)}.se-r{display:none}
-  .se-list{height:100dvh;overflow:auto}.sl-h{display:flex;align-items:baseline;justify-content:space-between;padding:26px 22px 12px}.sl-h h2{font-size:25px}.se-list .roster button{padding-inline:22px}
+  .se-h{padding-block:18px;background:var(--card);color:var(--ink);border-bottom:1px solid var(--line)}.se-h .ib{background:var(--soft);color:var(--head)}.se-n h2{color:var(--head);font-size:24px}.se-n p{color:var(--mute)}.se-r .r-p{stroke:var(--gold)}.se-r .r-p.abs{fill:var(--line);stroke:var(--line2)}
   .se-b{padding:16px 18px 24px}.se-f{padding:12px 18px 18px}
   /* المصحف يحلّ محل المشهد، والتسجيل يبقى بجانبه */
   #mushaf{inset-block:0;inset-inline-start:var(--navW);inset-inline-end:clamp(400px,34vw,500px);transform:none;opacity:0;transition:opacity 160ms ease}#mushaf.in{opacity:1;transform:none;transition:opacity 220ms ease}

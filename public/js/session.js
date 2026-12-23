@@ -6,7 +6,7 @@ import { fmt, agoT, dayNo, nT, pgT, ayT } from "./dates.js";
 import { ATT, MODE, GR, EX_MAX, EX_PASS, isAway, mkDraft, fixR, checkDraft, toRec, testJ, curR, summary, rngT, exN, sDir, mkN, suggestGrade, mushafMap, suggestReview, stumbles } from "./records.js";
 import { planToday } from "./planner.js";
 import { rosette } from "./rosette.js";
-import { circle, nextOf, roster } from "./circle.js";
+import { circle, nextOf, idle } from "./circle.js";
 import { openMushaf, closeMushaf, repaintMushaf, mushafOpen, seqRanges, loadMushaf } from "./mushaf.js";
 import { shareStudent } from "./share.js";
 
@@ -99,7 +99,7 @@ function exCard() {
 }
 function render() {
   const box = el(); if (!box) return; const s = id && S.stu(id);
-  if (!s) { if (DESK.matches && S.known && S.students.length) morph(box, `<div class="se-list"><header class="sl-h"><h2>سجل اليوم</h2><span class="mute">${S.students.filter(x => S.day[x.id]).length} من ${S.students.length}</span></header>${roster()}</div>`); else morph(box, ""); return; }
+  if (!s) { if (DESK.matches && S.known && S.students.length) morph(box, idle()); else morph(box, ""); return; }
   const rec = S.day[id], away = isAway(d), nx = nextOf(id), p = s.plan && planToday(s, S.date, rec), n = S.students.filter(x => S.day[x.id]).length;
   morph(box, `<div class="se" data-k="${esc(id)}"><header class="se-h">
       <button type="button" class="ib" data-act="close" aria-label="رجوع إلى الحلقة">${ic("x")}</button>
@@ -124,7 +124,7 @@ export function initSession() {
   const box = el();
   box.addEventListener("click", e => {
     const b = e.target.closest("[data-act]"); if (!b) return; const a = b.dataset.act, v = b.dataset.v;
-    if (a === "open") return openStudent(b.dataset.id); if (!d) return;
+    if (!d) return circle.click(e, a, b);
     if (a === "close") return session.close();
     if (a === "att") { d.att = v; return upd(); }
     if (a === "mode") { d.mode = v; if (v === "hifz") d.didNew = true; else d.didRev = true; fixR(d); return upd(); }
