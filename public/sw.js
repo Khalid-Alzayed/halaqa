@@ -13,6 +13,8 @@ let saved = false, at = 0;
 async function renew() {
   if (Date.now() - at < EVERY) return; at = Date.now();
   try {
+    /* أُعيدت النسخة السابقة من التطبيق: احذف المحفوظ وانسحب، فلا تظهر هذه الواجهة لأحد عند ضعف الشبكة */
+    if ((await fetch(url("js/main.js"), { cache: "no-cache" })).status === 404) { await caches.delete(CACHE); await self.registration.unregister(); return; }
     const all = await Promise.all(SHELL.map(async p => { const r = await fetch(url(p), { cache: "no-cache" }); if (!r.ok || r.redirected) throw new Error(p); return [url(p), r]; }));
     const c = await caches.open(CACHE); await Promise.all(all.map(([u, r]) => c.put(u, r)));
   } catch (e) { at = 0; }
