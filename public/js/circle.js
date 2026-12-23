@@ -3,7 +3,7 @@ import { $, esc, ic, toast, sheet, confirmSheet, buzz, DESK } from "./ui.js";
 import { S, LS, saveRecs, setDate, setHalaqa, halaqat } from "./store.js";
 import { fmt, hijri, today, addD, snap, stG, nT, pgT, ayT } from "./dates.js";
 import { SN, spg, cnt, r1 } from "./quran.js";
-import { rngT, isAway, dayGrade, summary, mkDraft, toRec } from "./records.js";
+import { isAway, dayGrade, summary, mkDraft, toRec } from "./records.js";
 import { planToday, stShort } from "./planner.js";
 import { miniRose, rosette } from "./rosette.js";
 import { Ring } from "./ring.js";
@@ -17,7 +17,6 @@ const planSt = s => { const p = s.plan && planToday(s, S.date, S.day[s.id]); ret
 const pageT = v => { const x = r1(v); return x <= 0 ? "" : x < .95 ? (Math.abs(x - .5) < .06 ? "نصف صفحة" : x + " صفحة") : x === 1 ? "صفحة" : pgT(x); };
 /* ما ينتظر الطالب اليوم في سطر */
 function nextUp(s) {
-  if (s.last && s.last.redo && !S.day[s.id] && (s.mode || "hifz") === "hifz") return "يعيد " + rngT(s.last.redo);
   const p = s.plan && planToday(s, S.date, S.day[s.id]); if (p && p.txt) return "خطة اليوم: " + p.txt;
   const d = mkDraft(s, null); if (d.mode !== "hifz") return d.mode === "juz" ? "مراجعة جزء" : "مراجعة مستوى";
   if (!s.last || !s.last.surah) return "لم يُسجّل له موضع بعد";
