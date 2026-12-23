@@ -1,10 +1,10 @@
 // أدوات الواجهة المشتركة: القوالب، التحديث بلا إعادة بناء، الأيقونات، التنبيهات، الأوراق المنبثقة
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-/* الوضع: يتبع الجهاز ما لم يختر المعلم غيره */
+/* الوضع: فاتح ما لم يختر المعلم غيره. و«تلقائي» يتبع الجهاز */
 const mq = matchMedia("(prefers-color-scheme: dark)"), root = document.documentElement, syncTheme = () => { root.dataset.eff = root.dataset.theme || (mq.matches ? "dark" : "light"); };
 export const themePref = () => root.dataset.theme || "auto";
-export function setTheme(t) { if (t === "auto") delete root.dataset.theme; else root.dataset.theme = t; try { t === "auto" ? localStorage.removeItem("theme") : localStorage.setItem("theme", t); } catch (e) { /* يبقى لهذه الجلسة */ } syncTheme(); }
+export function setTheme(t) { if (t === "auto") delete root.dataset.theme; else root.dataset.theme = t; try { localStorage.setItem("theme", t); } catch (e) { /* يبقى لهذه الجلسة */ } syncTheme(); }
 mq.addEventListener("change", syncTheme); syncTheme();
 export const RM = matchMedia("(prefers-reduced-motion: reduce)");
 export const DESK = matchMedia("(min-width: 1000px)");
