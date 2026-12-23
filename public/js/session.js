@@ -3,7 +3,7 @@ import { $, esc, ic, morph, segBtn, toast, buzz, DESK, openLayer, dropLayer, sho
 import { S, saveRecs, recsOf, onChange } from "./store.js";
 import { SN, SA, LN, LV, LT, PARTS, gid, sa, seqOf, spg, cnt, pageOf, clamp, seg as segPg, SO } from "./quran.js";
 import { fmt, agoT, dayNo, nT, pgT, ayT } from "./dates.js";
-import { ATT, MODE, GR, EX_MAX, EX_PASS, isAway, mkDraft, fixR, checkDraft, toRec, testJ, curR, summary, rng, exN, sDir, mkN, suggestGrade, mushafMap, suggestReview, stumbles } from "./records.js";
+import { ATT, MODE, GR, EX_MAX, EX_PASS, isAway, mkDraft, fixR, checkDraft, toRec, testJ, curR, summary, rngT, exN, sDir, mkN, suggestGrade, mushafMap, suggestReview, stumbles } from "./records.js";
 import { planToday } from "./planner.js";
 import { rosette } from "./rosette.js";
 import { circle, nextOf, roster } from "./circle.js";
@@ -60,7 +60,7 @@ function newCard(s) {
   const pg = newPages(), e = ends(), p = s.plan && planToday(s, S.date, S.day[s.id]), q = S0();
   const quick = e ? [["-1", "− آية", e[1] > e[0]], ["+1", "+ آية", e[1] < 6235], ["h", "نصف صفحة", 1], ["p", "صفحة", 1], ["s", "آخر السورة", 1], ...(p && p.end ? [["plan", `حتى الخطة (${SN[p.end[0] - 1]} ${p.end[1]})`, 1]] : [])].filter(x => x[2]) : [];
   return card("didNew", d.didNew, "حفظ جديد", d.didNew ? "" : "لم يُسمّع جديداً", !d.didNew ? "" : `
-    <div class="por"><b>${okNew() ? esc(rng(d)) : "تحقق من الآيات"}</b><span>${okNew() ? (pg < .05 ? "" : pgT(pg) + " · ") + ayT(cnt(d.surah, d.from, d.surah2, d.to)) : ""}</span></div>
+    <div class="por"><b>${okNew() ? esc(rngT(d)) : "تحقق من الآيات"}</b><span>${okNew() ? (pg < .05 ? "" : pgT(pg) + " · ") + ayT(cnt(d.surah, d.from, d.surah2, d.to)) : ""}</span></div>
     ${e ? `<div class="strip" id="strip" data-act="strip">${cells(q, e)}</div>` : ""}
     <div class="quick">${quick.map(([v, t]) => `<button type="button" data-act="end" data-v="${v}">${esc(t)}</button>`).join("")}</div>
     <button type="button" class="btn ghost wide" data-act="mushaf" data-v="new">${ic("book")}افتح المصحف وسمّع معه</button>
@@ -99,7 +99,7 @@ function exCard() {
 }
 function render() {
   const box = el(); if (!box) return; const s = id && S.stu(id);
-  if (!s) { if (DESK.matches && S.loaded && S.students.length) morph(box, `<div class="se-list"><header class="sl-h"><h2>سجل اليوم</h2><span class="mute">${S.students.filter(x => S.day[x.id]).length} من ${S.students.length}</span></header>${roster()}</div>`); else morph(box, ""); return; }
+  if (!s) { if (DESK.matches && S.known && S.students.length) morph(box, `<div class="se-list"><header class="sl-h"><h2>سجل اليوم</h2><span class="mute">${S.students.filter(x => S.day[x.id]).length} من ${S.students.length}</span></header>${roster()}</div>`); else morph(box, ""); return; }
   const rec = S.day[id], away = isAway(d), nx = nextOf(id), p = s.plan && planToday(s, S.date, rec), n = S.students.filter(x => S.day[x.id]).length;
   morph(box, `<div class="se" data-k="${esc(id)}"><header class="se-h">
       <button type="button" class="ib" data-act="close" aria-label="رجوع إلى الحلقة">${ic("x")}</button>
@@ -166,7 +166,7 @@ export function initSession() {
 function mushaf(kind) {
   const isNew = kind === "new", R = isNew ? newRanges : revRanges; if (!R().length) return;
   openMushaf({ kind, range: R, mk: d.mk, prev: hist ? hist.was : new Set(), pages: () => isNew ? newPages() : R().reduce((t, [a, b]) => t + spanPg(a, b), 0), inside: () => within(R()),
-    title: () => S.stu(id).name + " · " + (isNew ? rng(d) : "مراجعة"), onMark: () => { err = ""; render(); },
+    title: () => S.stu(id).name + " · " + (isNew ? rngT(d) : "مراجعة"), onMark: () => { err = ""; render(); },
     onEnd: isNew ? g => { const q = S0(), k = q.pos[g], a = q.pos[gid(d.surah, d.from)]; if (k < a) return toast("هذه الآية قبل بداية التسميع"); setEnd(k); upd(); } : null,
     onGrade: g => { d[isNew ? "gNew" : "gRev"] = g; err = ""; render(); } });
 }

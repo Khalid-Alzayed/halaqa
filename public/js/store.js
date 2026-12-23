@@ -12,8 +12,11 @@ export const S = {
   hist: {},           /* date -> { sid: rec } لآخر الأيام في الحلقة المعروضة */
   seen: new Set(),    /* الأيام التي وصل ردّ الخادم عنها */
   loaded: false, online: true, box: [],
+  trouble: false,     /* الشبكة تعمل والخادم لا يجيب */
   get canW() { return this.hid === this.uid || this.owner; },
   get day() { return this.hist[this.date] || {}; },
+  /* هل تسجيلات اليوم المعروض معروفة؟ يوم أقدم من السجل المحفوظ لا يُعرض فارغاً قبل أن يصل */
+  get known() { return this.loaded && (this.seen.has(this.date) || !!this.hist[this.date] || this.date >= addD(today(), -HIST)); },
   stu(id) { return this.students.find(s => s.id === id) || this.archived.find(s => s.id === id); },
   tName(id) { return (this.teachers[id] || {}).name || "؟"; },
 };
@@ -103,14 +106,14 @@ function flush() {
 /* ——— القراءة والتحديث الدوري ——— */
 const cacheKey = h => "halaqa-cache-" + h;
 let keepT = 0;
-function keep() { if (S.demo || !S.hid) return; clearTimeout(keepT); keepT = setTimeout(() => LS.set(cacheKey(S.hid), JSON.stringify({ students: [...S.students, ...S.archived], hist: S.hist, teachers: S.teachers })), 400); }
+function keep() { if (S.demo || !S.hid || !S.loaded) return; clearTimeout(keepT); keepT = setTimeout(() => LS.set(cacheKey(S.hid), JSON.stringify({ students: [...S.students, ...S.archived], hist: S.hist, teachers: S.teachers })), 400); }
 const setStudents = all => { all.sort((a, b) => (a.order || 0) - (b.order || 0)); S.students = all.filter(x => !x.archived); S.archived = all.filter(x => x.archived); };
 let gen = 0;
 async function loadStudents(g) {
   const t0 = Date.now(), all = await coll("students", { eq: "hid:" + S.hid }); if (g !== gen) return;
   /* ما زال في الصادر أو أُرسل للتو: الموضع المحلي أحدث من هذه القراءة */
   all.forEach(s => { const mine = [...after(t0), ...S.box].some(b => b.sid === s.id) && S.stu(s.id); if (mine) { s.last = mine.last; s.mode = mine.mode; } });
-  setStudents(all); S.loaded = true;
+  setStudents(all);
 }
 async function loadDay(g, date) {
   const t0 = Date.now(), recs = await coll("recs", { gte: date, lte: date, eq: "hid:" + S.hid }); if (g !== gen) return;
@@ -129,8 +132,9 @@ export async function refresh(all) {
   try {
     const jobs = [loadStudents(g), loadTeachers()];
     jobs.push(all || Date.now() - histAt > 10 * 60e3 ? loadHist(g) : loadDay(g, S.date));
-    await Promise.all(jobs);
-  } catch (e) { if (!e.net) S.loaded = true; }
+    /* بعد وصول الطلاب والتسجيلات معاً، حتى لا تظهر حلقة سُجّلت كأنها فارغة */
+    await Promise.all(jobs); if (g === gen) { S.loaded = true; S.trouble = false; }
+  } catch (e) { if (g === gen) S.trouble = !e.net; }
   if (g === gen) { keep(); emit(); }
 }
 export async function loadTeachers() { const m = {}; (await coll("teachers")).forEach(({ id, ...t }) => m[id] = t); S.teachers = m; }
@@ -143,7 +147,7 @@ export function setHalaqa(id) {
   if (c) { setStudents(c.students || []); S.hist = c.hist || {}; S.box.forEach(x => { if (x.hid === id) S.hist[x.date] = overlay(x.date, S.hist[x.date] || {}); }); S.loaded = true; }
   emit(); return refresh(true);
 }
-export function setDate(d) { S.date = d; emit(); const g = gen; loadDay(g, d).then(() => { if (g === gen) emit(); }).catch(() => {}); }
+export function setDate(d) { S.date = d; emit(); const g = gen; loadDay(g, d).then(() => { S.trouble = false; }, e => { S.trouble = !e.net; }).then(() => { if (g === gen) emit(); }); }
 
 /* سجل طالب كامل (كل الحلقات) */
 const full = new Map();

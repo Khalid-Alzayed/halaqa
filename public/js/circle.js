@@ -1,8 +1,8 @@
 // الشاشة الرئيسية: الحلقة الحية
 import { $, esc, ic, toast, sheet, confirmSheet, buzz, DESK } from "./ui.js";
 import { S, LS, saveRecs, setDate, setHalaqa, halaqat } from "./store.js";
-import { fmt, hijri, today, addD, snap, stG, nT, pgT } from "./dates.js";
-import { SN, spg, r1 } from "./quran.js";
+import { fmt, hijri, today, addD, snap, stG, nT, pgT, ayT } from "./dates.js";
+import { SN, spg, cnt, r1 } from "./quran.js";
 import { isAway, dayGrade, summary, mkDraft, toRec } from "./records.js";
 import { planToday, stShort } from "./planner.js";
 import { miniRose, rosette } from "./rosette.js";
@@ -10,7 +10,8 @@ import { Ring } from "./ring.js";
 import { openStudent, session } from "./session.js";
 import { shareStudent } from "./share.js";
 
-let ring = null, focusId = null, mode = "", picks = new Set(), lastDone = null, drawing = false, cheer = 0;
+/* pinned: حرّك المعلم الحلقة أو فتح طالباً. قبل ذلك يُعاد اختيار صاحب الدور حين تصل تسجيلات اليوم من الخادم */
+let ring = null, focusId = null, pinned = false, turn = false, mode = "", picks = new Set(), lastDone = null, drawing = false, cheer = 0;
 const listPref = () => LS.get("halaqa-view") === "list";
 const planSt = s => { const p = s.plan && planToday(s, S.date, S.day[s.id]); return p && p.st ? p.st : null; };
 const pageT = v => { const x = r1(v); return x <= 0 ? "" : x < .95 ? (Math.abs(x - .5) < .06 ? "نصف صفحة" : x + " صفحة") : x === 1 ? "صفحة" : pgT(x); };
@@ -19,7 +20,8 @@ function nextUp(s) {
   const p = s.plan && planToday(s, S.date, S.day[s.id]); if (p && p.txt) return "خطة اليوم: " + p.txt;
   const d = mkDraft(s, null); if (d.mode !== "hifz") return d.mode === "juz" ? "مراجعة جزء" : "مراجعة مستوى";
   if (!s.last || !s.last.surah) return "لم يُسجّل له موضع بعد";
-  return `يبدأ من ${SN[d.surah - 1]} ${d.from} · ${pageT(spg(d.surah, d.from, d.surah2, d.to))} تقريباً`;
+  const n = cnt(d.surah, d.from, d.surah2, d.to), v = pageT(spg(d.surah, d.from, d.surah2, d.to)) || ayT(n);
+  return `يبدأ من ${SN[d.surah - 1]} ${d.from} · ${v}${n > 1 ? " تقريباً" : ""}`;
 }
 /* نافذة الأيام: آخر أيام الحلقة، أو حول اليوم المعروض إن كان أقدم */
 function days() {
@@ -33,7 +35,7 @@ const frac = d => { const m = S.hist[d]; return m && S.students.length ? S.stude
 export const circle = {
   title: "الحلقة", dark: true, side: true,
   html() {
-    if (!S.stu(focusId)) focusId = (S.students.find(s => !S.day[s.id]) || S.students[0] || {}).id || null;
+    if (!pinned || !S.stu(focusId)) { const was = focusId; focusId = (S.students.find(s => !S.day[s.id]) || S.students[0] || {}).id || null; pinned = S.seen.has(S.date); turn = was !== focusId; }
     const n = S.students.filter(s => S.day[s.id]).length, N = S.students.length, t = snap(today(), -1), many = halaqat().length > 1, list = listPref() && !DESK.matches && !mode;
     return `<section class="stage${mode ? " picking" : ""}">
       <header class="s-top">
@@ -43,20 +45,21 @@ export const circle = {
       <div class="days" id="days">${days().map(d => `<button type="button" data-k="d${d}" data-act="day" data-v="${d}" aria-pressed="${d === S.date}" aria-label="${esc(fmt(d))}">${miniRose(frac(d))}<b>${esc(fmt(d, { weekday: "long" }))}</b><small>${esc(fmt(d, { day: "numeric" }))}</small></button>`).join("")}</div>
       <div class="s-date"><label class="d-pick"><h1>${esc(fmt(S.date))}</h1>${ic("cal")}<input type="date" id="dPick" value="${S.date}" max="${t}" aria-label="اختر تاريخاً"></label><p>${esc(hijri(S.date))}${S.date !== t ? ` · <button type="button" data-act="day" data-v="${t}">العودة إلى ${t === today() ? "اليوم" : "آخر يوم"}</button>` : ""}</p></div>
       ${S.demo ? `<p class="s-off">${ic("ring")}<span>حلقة تجريبية بأسماء مختلقة. لا يُحفظ منها شيء.</span></p>` : ""}
-      ${S.box.length || !S.online ? `<p class="s-off" role="status">${ic("cloud")}<span>${S.box.length ? `${nT(S.box.length, ["تسجيل واحد محفوظ", "تسجيلان محفوظان", "تسجيلات محفوظة", "تسجيلاً محفوظاً"])} على جهازك حتى يعود الاتصال` : "لا يوجد اتصال، والتسجيل يعمل"}</span></p>` : ""}
-      ${!S.loaded ? '<div class="s-wait"><div class="spin"></div></div>'
+      ${S.box.length || (!S.online && S.known) ? `<p class="s-off" role="status">${ic("cloud")}<span>${S.box.length ? `${nT(S.box.length, ["تسجيل واحد محفوظ", "تسجيلان محفوظان", "تسجيلات محفوظة", "تسجيلاً محفوظاً"])} على جهازك حتى يعود الاتصال` : "لا يوجد اتصال، والتسجيل يعمل"}</span></p>` : ""}
+      ${!S.loaded || (N && !S.known) ? wait()
         : !N ? `<div class="s-empty">${rosette(["", "", "", "", "", "", "", ""])}<h2>حلقتك تنتظر طلابها</h2><p>ألصق أسماء الطلاب مرة واحدة، ويجلس كل واحد في مقعده.</p>${S.canW ? '<a class="btn gold" href="#manage">أضف الطلاب</a>' : ""}</div>`
         : list ? `<div class="s-list">${roster()}</div>` : '<div class="ringbox" id="ring" data-keep></div>'}
-      ${N && S.loaded ? front(n, N) : ""}
+      ${N && S.known ? front(n, N) : ""}
     </section>`;
   },
   mounted(el) {
     const box = $("#ring", el);
     if (box && (!ring || ring.box !== box)) {
-      ring?.destroy(); ring = new Ring(box, { onTap: tap, onFocus: i => { focusId = (S.students[i] || {}).id || null; if (!drawing) circle.repaint(); } });
+      ring?.destroy(); ring = new Ring(box, { onTap: tap, onFocus: i => { focusId = (S.students[i] || {}).id || null; if (!drawing) { pinned = true; circle.repaint(); } } });
       const i = Math.max(0, S.students.findIndex(s => s.id === focusId)); ring.set(items(), "", false); ring.jump(i);
+      turn = false;
     } else if (!box && ring) { ring.destroy(); ring = null; }
-    paint();
+    paint(); if (ring && turn) spinTo(focusId); turn = false;
     const d = $("#days", el), cur = d && $("[aria-pressed=true]", d); if (cur && d.dataset.at !== S.date) { d.dataset.at = S.date; d.scrollLeft = cur.offsetLeft - (d.clientWidth - cur.offsetWidth) / 2; }
   },
   unmount() { ring?.destroy(); ring = null; mode = ""; picks.clear(); },
@@ -77,9 +80,11 @@ export const circle = {
   change(e) { if (e.target.id === "dPick" && e.target.value) go(snap(e.target.value, -1)); },
   repaint: () => {},
   /* بعد حفظ طالب: دوّر الحلقة إلى التالي */
-  focusOn(id) { focusId = id; const i = S.students.findIndex(s => s.id === id); if (ring && i >= 0) { drawing = true; ring.goTo(i, true); drawing = false; } },
+  focusOn(id) { focusId = id; pinned = true; spinTo(id); },
 };
-function go(d) { session.close(true); lastDone = null; focusId = null; mode = ""; setDate(d); }
+function spinTo(id) { const i = S.students.findIndex(s => s.id === id); if (ring && i >= 0) { drawing = true; ring.goTo(i, true); drawing = false; } }
+const wait = () => `<div class="s-wait">${S.online && !S.trouble ? '<div class="spin"></div>' : `<p>${S.online ? "الخادم لا يجيب الآن. تُعاد المحاولة تلقائياً." : S.loaded ? "تسجيلات هذا اليوم ليست على جهازك. تظهر حين يعود الاتصال." : "لا يوجد اتصال. تظهر الحلقة حين يعود."}</p>`}</div>`;
+function go(d) { session.close(true); lastDone = null; focusId = null; pinned = false; mode = ""; setDate(d); }
 /* صاحب الدور: من لم يُسجّل بعد */
 export const nextOf = id => { const L = S.students, i = L.findIndex(s => s.id === id); return [...L.slice(i + 1), ...L.slice(0, Math.max(0, i))].find(s => !S.day[s.id]) || null; };
 function paint() {
@@ -95,7 +100,7 @@ const items = () => S.students.map(s => { const e = S.day[s.id], p = planSt(s);
     : { id: s.id, name: s.name, state: e ? (isAway(e) ? "abs" : "on") : "", grade: e && !isAway(e) ? dayGrade(e) : 0, plan: !e && p && p.k === "behind" ? "behind" : "" }; });
 function tap(id) {
   if (mode) { if (S.day[id] && !isAway(S.day[id])) return toast("هذا الطالب سُجّل حاضراً. احذف تسجيله أولاً"); picks.has(id) ? picks.delete(id) : picks.add(id); buzz(8); return circle.repaint(); }
-  focusId = id; const i = S.students.findIndex(s => s.id === id); ring?.goTo(i, true); openStudent(id);
+  circle.focusOn(id); circle.repaint(); openStudent(id);
 }
 function front(n, N) {
   if (mode) return `<div class="front"><div class="f-t"><b>من الغائب اليوم؟</b><p>اضغط على مقعد كل غائب، ثم احفظ مرة واحدة.</p></div><div class="f-b"><button type="button" class="btn gold" data-act="attOk">حفظ الغياب</button><button type="button" class="btn glass" data-act="attX">إلغاء</button></div></div>`;
@@ -139,5 +144,5 @@ async function clearDay() {
 }
 function pickHalaqa() {
   sheet({ title: "اختر الحلقة", html: `<ul class="pick">${halaqat().map(id => `<li><button type="button" data-h="${esc(id)}" aria-pressed="${id === S.hid}">${miniRose(id === S.hid ? 1 : .0001)}<span>حلقة ${esc(S.tName(id))}</span>${id === S.uid ? '<span class="tag">حلقتي</span>' : ""}</button></li>`).join("")}</ul>`,
-    onClick: (e, close) => { const b = e.target.closest("[data-h]"); if (!b) return; close(); if (b.dataset.h !== S.hid) { session.close(true); focusId = null; lastDone = null; setHalaqa(b.dataset.h); } } });
+    onClick: (e, close) => { const b = e.target.closest("[data-h]"); if (!b) return; close(); if (b.dataset.h !== S.hid) { session.close(true); focusId = null; pinned = false; lastDone = null; setHalaqa(b.dataset.h); } } });
 }

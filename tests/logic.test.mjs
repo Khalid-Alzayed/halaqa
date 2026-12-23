@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import crypto from "node:crypto";
 import { SA, SN, PS, gid, pageOf } from "../public/js/quran.js";
-import { deriveLast, mkDraft, checkDraft, toRec, suggestGrade, mushafMap, stale, suggestReview, stumbles, juzFill, absStreak, cov } from "../public/js/records.js";
+import { deriveLast, mkDraft, checkDraft, toRec, suggestGrade, mushafMap, stale, suggestReview, stumbles, juzFill, absStreak, cov, summary, parentMsg, recCols } from "../public/js/records.js";
 import { planTrack, planToday, planNow, planStatus, planDefaults, jzT, jzG } from "../public/js/planner.js";
 import { addD, today, agoT, nT, stT, stG, pgT, pgG, ayT, snap, isCls, hijri, weekStart } from "../public/js/dates.js";
 import { randomStudent } from "./helpers.mjs";
@@ -35,6 +35,11 @@ test("drafts are checked, then saved and reopened unchanged", () => {
   const s = { id: "s", name: "أنس", last: { surah: 67, to: 10, size: 5 } }, d = mkDraft(s); assert.match(checkDraft(d), /تقييم/); d.gNew = "ممتاز"; d.mk = [[67, 12, 3, 1]]; assert.equal(checkDraft(d), "");
   const e = toRec(s, d, T, "t"), back = mkDraft(s, e); assert.deepEqual([back.surah, back.from, back.to, back.gNew, back.mk], [67, 11, 15, "ممتاز", [[67, 12, 3, 1]]]);
   assert.match(checkDraft({ ...d, to: 31 }), /بين 1 و 30/); const away = toRec(s, { ...d, att: "غائب" }, T, "t"); assert.equal(away.surah, undefined); assert.equal(away.mk, undefined);
+});
+test("one ayah reads as one ayah on screen and to the parent, not in Excel", () => {
+  const e = { mode: "hifz", att: "حاضر", date: "2026-12-23", surah: 2, from: 255, surah2: 2, to: 255, gNew: "ممتاز" };
+  assert.equal(summary(e), "البقرة آية 255 (ممتاز)"); assert.match(parentMsg({ name: "عمر" }, e, "أ. سالم"), /الحفظ الجديد: البقرة آية 255 — ممتاز/);
+  assert.equal(recCols(e)[2], "البقرة 255–255"); assert.equal(summary({ ...e, to: 257 }), "البقرة 255–257 (ممتاز)");
 });
 test("suggested grade scales with the amount recited", () => {
   const e = n => Array.from({ length: n }, (_, i) => [2, 1, i + 1, 1]);

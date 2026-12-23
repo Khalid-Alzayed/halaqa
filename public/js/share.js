@@ -3,11 +3,11 @@ import { $, esc, ic, sheet, toast, saveFile, fnSafe } from "./ui.js";
 import { S, recsOf } from "./store.js";
 import { fmt, hijri, pgG } from "./dates.js";
 import { geometry } from "./rosette.js";
-import { parentMsg, isAway, attL, rng, revT, gvAll, mean, gLabel, exShort, cov, hasWork, exL } from "./records.js";
+import { parentMsg, isAway, attL, rngT, revT, gvAll, mean, gLabel, exShort, cov, hasWork, exL } from "./records.js";
 
 const img = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 /* أسطر البطاقة من السجل */
-const rows = e => isAway(e) ? [["الحضور", "غائب"]] : [e.surah && ["الحفظ الجديد", rng(e), e.gNew], e.rFrom && ["المراجعة", revT(e), e.gRev], e.juzs?.length && ["اختبار تجريبي", e.juzs.map(exShort).join("، "), e.gRev],
+const rows = e => isAway(e) ? [["الحضور", "غائب"]] : [e.surah && ["الحفظ الجديد", rngT(e), e.gNew], e.rFrom && ["المراجعة", revT(e), e.gRev], e.juzs?.length && ["اختبار تجريبي", e.juzs.map(exShort).join("، "), e.gRev],
   ...exL(e).map(x => ["اختبار رسمي", exShort(x.j), x.sc + " من 100"]), !hasWork(e) && ["الحضور", attL(e.att) + "، دون تسميع"]].filter(Boolean);
 async function drawCard(s, e, pages) {
   const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d"); x.direction = "rtl"; x.textAlign = "center";

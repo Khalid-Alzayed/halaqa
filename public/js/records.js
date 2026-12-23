@@ -44,6 +44,8 @@ export const wTxt = (G, d = 1, need) => { const v = wAvg(G, need); if (!v && nee
 
 /* النصوص */
 export const rng = e => { const b = e.surah2 || e.surah; return b === e.surah ? `${SN[e.surah - 1]} ${e.from}–${e.to}` : `${SN[e.surah - 1]} ${e.from} – ${SN[b - 1]} ${e.to}`; };
+/* على الشاشة ولولي الأمر: «البقرة آية 255» بدل «البقرة 255–255». ملفات Excel تبقى على rng لأن قراءة الخطة من الملف تعتمد صيغتها */
+export const rngT = e => (e.surah2 || e.surah) === e.surah && e.from === e.to ? `${SN[e.surah - 1]} آية ${e.from}` : rng(e);
 export const revT = e => SN[e.rFrom - 1] + (e.rTo !== e.rFrom ? "–" + SN[e.rTo - 1] : "");
 export function summary(e) { const t = (REM(e.att) ? "عن بعد · " : "") + summary0(e); return e.note ? t + " · ملاحظة: " + e.note : t; }
 function summary0(e) {
@@ -51,7 +53,7 @@ function summary0(e) {
   if (!hasWork(e)) return "حضر بدون إنجاز";
   const p = exL(e).map(exT);
   if (e.rtype === "test" && e.juzs && e.juzs.length) { p.push("اختبار تجريبي: " + e.juzs.map(pn).join("، ") + ((e.gRev || e.grade) ? " · " + (e.gRev || e.grade) : "")); return p.join(" · "); }
-  if (e.mode === "hifz" && e.surah) p.push(rng(e) + (e.gNew ? " (" + e.gNew + ")" : ""));
+  if (e.mode === "hifz" && e.surah) p.push(rngT(e) + (e.gNew ? " (" + e.gNew + ")" : ""));
   if (e.mode === "juz" && e.rFrom) p.push(pn(e.juz));
   if (e.mode === "level" && e.rFrom) p.push("سرد مستوى (" + LN[e.lvl] + ")");
   if (e.rFrom) p.push("مراجعة " + revT(e) + (e.gRev ? " (" + e.gRev + ")" : ""));
@@ -288,7 +290,7 @@ export function parentMsg(s, e, hname) {
   if (isAway(e)) L.push("• الحضور: غائب");
   else {
     L.push("• الحضور: " + attL(e.att));
-    if (e.surah) L.push(`• الحفظ الجديد: ${rng(e)}${e.gNew ? " — " + e.gNew : ""}`);
+    if (e.surah) L.push(`• الحفظ الجديد: ${rngT(e)}${e.gNew ? " — " + e.gNew : ""}`);
     if (e.rFrom) L.push(`• المراجعة: ${revT(e)}${e.gRev ? " — " + e.gRev : ""}`);
     if (e.juzs && e.juzs.length) L.push(`• اختبار تجريبي: ${e.juzs.map(pn).join("، ")}${e.gRev ? " — " + e.gRev : ""}`);
     exL(e).forEach(x => L.push("• " + exT(x)));

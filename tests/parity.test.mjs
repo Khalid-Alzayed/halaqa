@@ -18,7 +18,8 @@ test("page arithmetic and coverage match the original", () => {
     // فرق 0.1 ممكن عند حدّ التقريب فقط
     assert.ok(Math.abs(R.cov(s, rs) - old.cov(s, rs)) < .11, "cov " + i);
     for (const e of rs) {
-      assert.equal(R.summary(e), old.summary(e));
+      // الآية الواحدة صارت «آية 5» بدل «5–5» في النصوص، لا في ملفات Excel
+      assert.equal(R.summary(e), old.summary(e).replace(/ (\d+)–\1(?!\d)/, " آية $1"));
       assert.deepEqual(R.recCols(e), [...old.recCols(e)]);
       if (e.surah) { const b = e.surah2; assert.equal(Q.spg(e.surah, e.from, b, e.to), old.spg(e.surah, e.from, b, e.to)); assert.equal(Q.cnt(e.surah, e.from, b, e.to), old.cnt(e.surah, e.from, b, e.to)); }
     }

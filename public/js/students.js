@@ -3,7 +3,7 @@ import { esc, ic, segBtn, toast, DESK } from "./ui.js";
 import { S, allData, recsOf, getDoc, halaqat, setDate } from "./store.js";
 import { SN, PS, sa, r1, juzPages, pageOf, gid } from "./quran.js";
 import { fmt, today, agoT, stT, wkT, wkG, nT, pgT, ayT } from "./dates.js";
-import { profile, mushafMap, juzFill, fresh, stale, stumbles, sProg, sDir, gLabel, mean, isAway, summary, exShort, etaTxt, wkLbl, absStreak, wTxt } from "./records.js";
+import { profile, mushafMap, juzFill, fresh, stale, stumbles, sProg, sDir, gLabel, mean, isAway, summary, rngT, exShort, etaTxt, wkLbl, absStreak, wTxt } from "./records.js";
 import { planNow, stShort } from "./planner.js";
 import { juzRose, rosette } from "./rosette.js";
 import { studentBook, allBook } from "./excel.js";
@@ -63,7 +63,7 @@ async function loadOne(fr) {
   student.repaint();
 }
 const sec = (k, title, sub, body, cls = "") => `<section class="cardx ${cls}" data-k="${k}"><header><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ""}</header>${body}</section>`;
-const pageTxt = p => { const [a, x] = sa(PS[p - 1]), [b, y] = sa(PS[p] - 1); return a === b ? `${SN[a - 1]} ${x}–${y}` : `${SN[a - 1]} ${x} – ${SN[b - 1]} ${y}`; };
+const pageTxt = p => { const [a, x] = sa(PS[p - 1]), [b, y] = sa(PS[p] - 1); return rngT({ surah: a, from: x, surah2: b, to: y }); };
 const heardT = d => d == null ? "لم تُسمع منذ بدء التسجيل" : "سُمعت " + agoT(d);
 
 function mapSec() {
