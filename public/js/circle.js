@@ -48,7 +48,7 @@ function sum(n, N) {
   const [b, p] = mode ? ["من الغائب اليوم؟", ASK] : n === N ? ["اكتملت الحلقة", "ما شاء الله، سُجّل كل الطلاب."] : !n && S.canW ? ["لم يُسجّل أحد بعد", "اضغط «تسميع» أمام اسم الطالب لتبدأ."] : [`تم تسجيل ${n} من ${N}`, `بقي ${stT(N - n)}${gone ? `، وغاب ${stT(gone)}` : ""}`];
   return `<div class="sum${n === N ? " full" : ""}${blooming()}"><div class="sum-r">${rose()}</div><div class="sum-t"><b>${b}</b><p>${p}</p></div></div>`;
 }
-const tools = (n, N) => mode || !S.canW || n === N ? "" : `<div class="tools"><button type="button" data-act="att">${ic("hand")}تسجيل الغياب</button><button type="button" data-act="lot">${ic("shuffle")}قرعة</button>${n ? `<button type="button" data-act="dayMenu">${ic("chart")}ملخص اليوم</button>` : ""}</div>`;
+const tools = (n, N) => mode || !S.canW || n === N ? "" : `<div class="tools"><button type="button" data-act="att">${ic("hand")}تسجيل الغياب</button>${n ? `<button type="button" data-act="dayMenu">${ic("chart")}ملخص اليوم</button>` : ""}</div>`;
 /* نجمة ربع الحزب تحمل رقم الطالب، والخيط بين النجوم يصير ذهبياً كلما تتابع من سُجّل */
 const star = t => `<span class="star"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${STAR}"/></svg><i>${t}</i></span>`;
 function rows() {
@@ -110,7 +110,6 @@ export const circle = {
     if (act === "hq") return pickHalaqa();
     if (act === "open") return openStudent(b.dataset.id);
     if (act === "pick") { const id = b.dataset.id; picks.has(id) ? picks.delete(id) : picks.add(id); buzz(8); return circle.repaint(); }
-    if (act === "lot") return lottery();
     if (act === "share") return shareStudent(b.dataset.id, S.date);
     if (act === "absent") return absent([b.dataset.id]);
     if (act === "att") { session.close(true); mode = "att"; picks = new Set(S.students.filter(s => S.day[s.id] && isAway(S.day[s.id])).map(s => s.id)); return circle.repaint(); }
@@ -130,22 +129,6 @@ function reveal(el) {
 }
 const wait = () => `<div class="s-wait">${S.online && !S.trouble ? '<div class="spin"></div>' : `<p>${S.online ? "الخادم لا يجيب الآن. تُعاد المحاولة تلقائياً." : S.loaded ? "تسجيلات هذا اليوم ليست على جهازك. تظهر حين يعود الاتصال." : "لا يوجد اتصال. تظهر الحلقة حين يعود."}</p>`}</div>`;
 function go(d) { session.close(true); focusId = null; pinned = false; mode = ""; setDate(d); (DESK.matches ? $("#view") : window).scrollTo(0, 0); }
-/* القرعة: يدور الضوء على بتلات الوردة، بتلة لكل من لم يُسجّل، ثم يبطئ ويقف عند واحد */
-function lottery() {
-  const L = S.students.filter(s => !S.day[s.id]); if (!L.length) return;
-  const k = L.length; let at = Math.floor(Math.random() * k), tm = 0, end = false;
-  const html = () => `<div class="lot${end ? " got" : ""}">${rosette(L.map((_, i) => i === at ? "on" : ""))}<p aria-live="polite" aria-busy="${!end}"><small>${end ? "وقعت القرعة على" : "يدور الضوء على من لم يُسجّل"}</small><b>${esc(L[at].name)}</b></p></div>
-    <div class="btns"><button type="button" class="btn gold" data-go${end ? "" : " disabled"}>ابدأ التسميع</button>${k > 1 ? `<button type="button" class="btn ghost" data-re${end ? "" : " disabled"}>أعد القرعة</button>` : ""}</div>`;
-  const stop = () => { end = true; buzz([20, 40, 30]); box.set(html()); };
-  function spin() {
-    end = false; const goal = Math.floor(Math.random() * k), from = at, M = Math.max(1, Math.ceil(20 / k)) * k + ((goal - from) % k + k) % k; let j = 0;
-    if (k === 1 || RM.matches) { at = goal; return stop(); }
-    const step = () => { j++; at = (from + j) % k; if (j >= M) return stop(); box.set(html()); if (j > M * .6) buzz(5); tm = setTimeout(step, 36 + 270 * (j / M) ** 3); }; step();
-  }
-  const box = sheet({ title: "القرعة", cls: "small", html: html(), onClose: () => { clearTimeout(tm); if (end) { circle.focusOn(L[at].id); circle.repaint(); } },
-    onClick: (e, close) => { if (e.target.closest("[data-re]")) return spin(); if (e.target.closest("[data-go]")) { const id = L[at].id; close(true); openStudent(id); } } });
-  spin();
-}
 function absent(ids) {
   const prev = ids.map(id => ({ sid: id, date: S.date, rec: S.day[id] || null })), items = ids.map(id => { const s = S.stu(id); return { sid: id, date: S.date, rec: toRec(s, { ...mkDraft(s, null), att: "غائب" }, S.date, S.hid) }; });
   saveRecs(items); buzz(12); circle.focusOn((nextOf(ids[ids.length - 1]) || {}).id || ids[0]); circle.repaint();
