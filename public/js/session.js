@@ -3,7 +3,7 @@ import { $, esc, ic, morph, segBtn, toast, buzz, DESK, openLayer, dropLayer, sho
 import { S, saveRecs, recsOf, onChange } from "./store.js";
 import { SN, SA, LN, LV, LT, PARTS, gid, sa, seqOf, spg, cnt, pageOf, clamp, seg as segPg, SO } from "./quran.js";
 import { fmt, agoT, dayNo, pgT, ayT } from "./dates.js";
-import { ATT, MODE, GR, EX_MAX, EX_PASS, isAway, mkDraft, fixR, checkDraft, toRec, testJ, curR, summary, rngT, exN, sDir, mkT, suggestGrade, redoT, mushafMap, suggestReview, stumbles } from "./records.js";
+import { ATT, MODE, GR, EX_MAX, EX_PASS, isAway, mkDraft, fixR, checkDraft, toRec, testJ, curR, summary, rngT, exN, deriveLast, sDir, mkT, suggestGrade, redoT, mushafMap, suggestReview, stumbles } from "./records.js";
 import { planToday } from "./planner.js";
 import { rosette } from "./rosette.js";
 import { circle, nextOf, roster } from "./circle.js";
@@ -43,8 +43,11 @@ export function openStudent(sid) {
   id = sid; const rec = S.day[sid]; d = mkDraft(s, rec); base = JSON.stringify(d); err = ""; manual = !rec && !(s.last && s.last.surah); hist = null; delAsk = false;
   circle.focusOn(sid); el().classList.add("open"); document.documentElement.classList.add("in-session"); render(); circle.repaint();
   const b = $(".se-b", el()); if (b) b.scrollTop = 0; strip(true);
-  recsOf(sid).then(rs => { if (id !== sid) return; const before = rs.filter(e => e.date < S.date); hist = { rs: before, map: mushafMap({ ...s, last: before.find(e => e.surah) ? null : s.last }, before, S.date), was: new Set(stumbles(before).map(x => x.s + ":" + x.a + ":" + x.w)) }; render(); }).catch(() => {});
+  recsOf(sid).then(rs => { if (id !== sid) return; again(s, rs, rec); const before = rs.filter(e => e.date < S.date); hist = { rs: before, map: mushafMap({ ...s, last: before.find(e => e.surah) ? null : s.last }, before, S.date), was: new Set(stumbles(before).map(x => x.s + ":" + x.a + ":" + x.w)) }; render(); }).catch(() => {});
 }
+/* تسميع قُيّم «يعاد» قبل أن يعرف التطبيق إعادة المقطع: يُستنتج من السجلات */
+function again(s, rs, rec) { if (rec || S.day[s.id] || s.last?.redo) return; const l = deriveLast(s.last, rs, s.base); if (!l.redo) return; s.last = l; if (!dirty()) { d = mkDraft(s); base = JSON.stringify(d); } }
+const isRedo = s => { const r = s.last?.redo; return !S.day[s.id] && r && ["surah", "from", "surah2", "to"].every(k => r[k] === d[k]); };
 const dirty = () => d && JSON.stringify(d) !== base;
 /* وصول تحديث من جهاز آخر: لا يُستبدل ما يكتبه المعلم الآن */
 onChange(() => { if (!id) { if (DESK.matches) render(); return; } if (!S.stu(id)) return session.close(); if (!dirty()) { const n = mkDraft(S.stu(id), S.day[id]); if (JSON.stringify(n) !== base) { d = n; base = JSON.stringify(n); } } render(); });
@@ -60,6 +63,7 @@ function newCard(s) {
   const pg = newPages(), e = ends(), p = s.plan && planToday(s, S.date, S.day[s.id]), q = S0();
   const quick = e ? [["-1", "− آية", e[1] > e[0]], ["+1", "+ آية", e[1] < 6235], ["h", "نصف صفحة", 1], ["p", "صفحة", 1], ["s", "آخر السورة", 1], ...(p && p.end ? [["plan", `حتى الخطة (${SN[p.end[0] - 1]} ${p.end[1]})`, 1]] : [])].filter(x => x[2]) : [];
   return card("didNew", d.didNew, "حفظ جديد", d.didNew ? "" : "لم يُسمّع جديداً", !d.didNew ? "" : `
+    ${isRedo(s) ? `<p class="redo">إعادة مقطع الحصة الماضية <button type="button" class="lnk" data-act="skipRedo">انتقل إلى ما بعده</button></p>` : ""}
     <div class="por"><b>${okNew() ? esc(rngT(d)) : "تحقق من الآيات"}</b><span>${okNew() ? (pg < .05 ? "" : pgT(pg) + " · ") + ayT(cnt(d.surah, d.from, d.surah2, d.to)) : ""}</span></div>
     ${e ? `<div class="strip" id="strip" data-act="strip">${cells(q, e)}</div>` : ""}
     <div class="quick">${quick.map(([v, t]) => `<button type="button" data-act="end" data-v="${v}">${esc(t)}</button>`).join("")}</div>
@@ -140,6 +144,7 @@ export function initSession() {
     if (a === "jz") { const j = +v; d.juzs = d.juzs.includes(j) ? d.juzs.filter(x => x !== j) : [...d.juzs, j]; return upd(); }
     if (a === "jg") { const ids = (v === "7" ? LT : LV(+v)).map(p => p[0]), all = ids.every(j => d.juzs.includes(j)); d.juzs = all ? d.juzs.filter(j => !ids.includes(j)) : [...new Set([...d.juzs, ...ids])]; return upd(); }
     if (a === "ex") { const j = +v; d.ex = d.ex.some(x => x.j === j) ? d.ex.filter(x => x.j !== j) : [...d.ex, { j, sc: "" }]; upd(); $(`[data-exs="${j}"]`, box)?.focus(); return; }
+    if (a === "skipRedo") { const s = S.stu(id), n = mkDraft({ ...s, last: { ...s.last, redo: null } }); ["surah", "from", "surah2", "to"].forEach(k => d[k] = n[k]); upd(); return strip(); }
     if (a === "sugRev") { [d.rFrom, d.rTo] = v.split(":").map(Number); return upd(); }
     if (a === "note") { d.note = (d.note.trim() ? d.note.trim() + "، " : "") + v; return upd(); }
     if (a === "goplan") { location.hash = "plan-" + id; return; } if (a === "profile") { location.hash = "student-" + id; return; }

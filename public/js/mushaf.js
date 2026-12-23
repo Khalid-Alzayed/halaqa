@@ -19,6 +19,29 @@ function page(p) {
 }
 /* نص كلمة بعينها، لمواضع التعثر */
 export function wordAt(s, a, w) { const g = gid(s, a), L = page(pageFor(g)).flat(); return (L.find(x => x.g === g && x.i === w) || {}).t || ""; }
+/* صفحة من المصحف مرسومة على لوحة عرضها w من أعلى y، وكلماتها المعلّمة ملوّنة. تعيد موضع نهايتها */
+const LH = 1.72;
+export function drawPage(x, p, { X, y, w, mk, R }) {
+  const rows = [], K = new Map(mk.map(m => [m[0] + ":" + m[1] + ":" + m[2], m[3]])), font = fs => `${fs}px "KFGQPC Hafs"`;
+  page(p).forEach(l => {
+    const [s, a] = sa(l[0].g); if (a === 1 && l[0].i === 1) { rows.push({ h: "سورة " + SN[s - 1] }); if (s !== 1 && s !== 9) rows.push({ b: "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ" }); }
+    rows.push({ l: l.flatMap(o => { const [s, a] = sa(o.g), on = inR(R, o.g); return [{ t: o.t, on, k: K.get(s + ":" + a + ":" + o.i) }, ...(o.end ? [{ t: aNum(a), on, ay: 1 }] : [])]; }) });
+  });
+  x.save(); x.direction = "rtl"; x.textBaseline = "alphabetic"; x.font = font(50);
+  const wide = r => r.l.reduce((t, o) => t + (o.w = x.measureText(o.t).width), 0) + (r.l.length - 1) * 11, big = Math.max(...rows.filter(r => r.l).map(r => r.n = wide(r)));
+  const fs = Math.min(p < 3 ? w / 13 : w / 14, 50 * w / big), k = fs / 50, full = Math.min(w, big * k), rh = fs * LH, mid = X + w / 2;
+  rows.forEach((r, i) => {
+    const top = y + i * rh, by = top + rh * .66;
+    if (r.h) { x.fillStyle = "#F3E6CB"; x.fillRect(mid - full / 2, top + rh * .1, full, rh * .8); x.fillStyle = "#5A2E1B"; x.textAlign = "center"; x.font = `600 ${fs * .8}px 'Reem Kufi'`; x.fillText(r.h, mid, by); return; }
+    x.font = font(fs); if (r.b) { x.textAlign = "center"; x.fillStyle = "#23150C"; x.fillText(r.b, mid, by); return; }
+    const own = r.n * k, wide = own > full * .74 && p > 2 ? full : own, gap = r.l.length > 1 ? (wide - r.l.reduce((t, o) => t + o.w * k, 0)) / (r.l.length - 1) : 0; let at = mid + wide / 2; x.textAlign = "right";
+    r.l.forEach(o => {
+      const ow = o.w * k; if (o.k) { x.fillStyle = o.k === FATH ? "#F2B8AE" : "#F6D98B"; x.beginPath(); x.roundRect(at - ow - 5, top + rh * .06, ow + 10, rh * .88, 12); x.fill(); if (o.k === FATH) { x.fillStyle = "#A3281C"; x.fillRect(at - ow - 1, top + rh * .94 - 5, ow + 2, 5); } }
+      x.fillStyle = o.on ? (o.ay ? "#924D2C" : "#23150C") : o.ay ? "#D8BCA9" : "#B1A99E"; x.fillText(o.t, at, by); at -= ow + gap;
+    });
+  });
+  x.restore(); return y + rows.length * rh;
+}
 const aNum = n => "۝" + String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
 
 let M = null;

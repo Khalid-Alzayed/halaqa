@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import crypto from "node:crypto";
 import { SA, SN, PS, gid, pageOf, spg } from "../public/js/quran.js";
-import { deriveLast, mkDraft, checkDraft, toRec, suggestGrade, redoPages, redoT, mkT, mushafMap, memRuns, stale, suggestReview, stumbles, juzFill, absStreak, cov, summary, parentMsg, recCols } from "../public/js/records.js";
+import { deriveLast, mkDraft, checkDraft, toRec, suggestGrade, redoPages, redoT, mkT, markLines, mushafMap, memRuns, stale, suggestReview, stumbles, juzFill, absStreak, cov, summary, parentMsg, recCols } from "../public/js/records.js";
 import { planTrack, planToday, planNow, planStatus, planDefaults, jzT, jzG } from "../public/js/planner.js";
 import { addD, today, agoT, nT, stT, stG, pgT, pgG, ayT, snap, isCls, hijri, weekStart } from "../public/js/dates.js";
 import { randomStudent } from "./helpers.mjs";
@@ -69,6 +69,16 @@ test("suggested grade: one fath per third of a page, a page with three is repeat
   assert.equal(g(F(6), 2), "يعاد"); assert.equal(g(F(3), 10), "جيد", "صفحة تعاد في مقدار طويل"); assert.equal(g([...F(1, 6), ...F(1, 20), ...F(1, 40)], 10), "ممتاز");
   assert.deepEqual(redoPages([...F(3, 1), ...F(2, 6), ...N(9)]), [2]); assert.equal(redoT(F(3)), "تعاد صفحة 2"); assert.equal(redoT(F(2)), "");
   assert.equal(mkT([...F(2), ...N(3)]), "فتحان و3 تنبيهات");
+});
+test("a passage graded «يعاد» comes back next session, and the parent sees where to revise", () => {
+  const e = { ...hifz(T, 77, 13, 41), gNew: "يعاد", mk: [[77, 14, 1, 1], [77, 16, 2, 1], [77, 13, 1, 2], [77, 2, 1, 1]] }, L = deriveLast({}, [e]);
+  assert.deepEqual(L.redo, { surah: 77, from: 13, surah2: 77, to: 41 }); assert.equal(L.to, 41);
+  const d = mkDraft({ id: "s", last: L }); assert.deepEqual([d.surah, d.from, d.surah2, d.to], [77, 13, 77, 41]);
+  assert.equal(deriveLast(L, [e, { ...hifz(addD(T, 1), 77, 13, 41), gNew: "جيد" }]).redo, undefined, "نجح في الإعادة"); assert.equal(deriveLast(L, [], null, e).redo, undefined);
+  assert.equal(deriveLast(L, [e], { surah: 77, to: 50, date: addD(T, 1) }).redo, undefined, "موضع حدده المعلم بعدها");
+  assert.deepEqual(markLines(e), ["المرسلات: فتح في الآيتين 14 و16، تنبيه في الآية 13"], "خارج المقدار لا يُذكر");
+  const m = parentMsg({ name: "عمر" }, e, "أ. سالم"); assert.match(m, /التالي: إعادة المرسلات 13–41/); assert.match(m, /فتح في الآيتين 14 و16/);
+  assert.doesNotMatch(parentMsg({ name: "عمر" }, hifz(T, 67, 1, 5), "أ. سالم"), /مواضع/);
 });
 test("mushaf map knows what is memorised and when it was last heard", () => {
   const s = { dir: "down", last: { surah: 78, to: 40, size: 5 } }, rs = [hifz(addD(T, -60), 78, 1, 40), rec(addD(T, -2), { rFrom: 112, rTo: 114, gRev: "ممتاز" })], m = mushafMap(s, rs, T);
