@@ -104,6 +104,10 @@ test("Quran text is intact", () => {
   /* أي تغيير في النص، ولو بحركة واحدة، يغيّر البصمة. وترتيب الكلمات فيه هو ما تشير إليه علامات التسميع المحفوظة */
   assert.equal(crypto.createHash("sha256").update(t).digest("hex"), "f810dd61d19025c5040d542e43d37e6ab577dae5cda322215719ef8dbfa2cb45");
 });
+test("pull request previews build, and never on the teachers' database", () => {
+  const cfg = JSON.parse(fs.readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8").replace(/^\s*\/\/.*$/gm, ""));
+  assert.ok(cfg.previews, "من دون previews يفشل فحص Cloudflare على كل طلب دمج"); for (const d of cfg.d1_databases) assert.ok(!JSON.stringify(cfg.previews).includes(d.database_id));
+});
 test("the offline copy lists every file the app loads", () => {
   const pub = new URL("../public/", import.meta.url), sw = fs.readFileSync(new URL("sw.js", pub), "utf8"), SHELL = new Function(sw.slice(sw.indexOf("const SHELL"), sw.indexOf("const url")) + "return SHELL")();
   SHELL.filter(f => f !== "./").forEach(f => assert.ok(fs.existsSync(new URL(f, pub)), f + " غير موجود"));

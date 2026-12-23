@@ -15,6 +15,9 @@ function show(html, start = 0) {
 }
 const stop = () => { clearInterval(timer); view.onclick = view.onsubmit = view.oninput = null; view.innerHTML = ""; };
 
+/* معاينات Cloudflare لطلبات الدمج تعمل بلا قاعدة بيانات */
+const NO_DB = "هذه معاينة بلا قاعدة بيانات، فلا دخول فيها. جرّبها بالبيانات التجريبية";
+
 /* done(backend?) تكمل تشغيل التطبيق */
 export function login(done) {
   let mode = "new", err = "", busy = false, tok = ""; const val = { lgName: "", lgCode: "", lgTok: "" }, has = id => `id="${id}" value="${esc(val[id])}"`;
@@ -38,10 +41,10 @@ export function login(done) {
     if (mode === "new") {
       const name = v("lgName"), code = v("lgCode"); if (!name) return fail("اكتب اسمك"); if (!code) return fail("اكتب رمز المركز"); busy = true; draw();
       try { const r = await api("register", "POST", { name, code }); setToken(r.token); tok = r.token; busy = false; draw(); }
-      catch (x) { fail(x.net ? "تعذّر الاتصال. تأكد من الإنترنت وحاول مرة أخرى" : x.status === 403 ? "رمز المركز غير صحيح" : x.status === 429 ? "محاولات كثيرة. انتظر ربع ساعة ثم حاول مرة أخرى" : "تعذّر التسجيل، حاول مرة أخرى"); }
+      catch (x) { fail(x.net ? "تعذّر الاتصال. تأكد من الإنترنت وحاول مرة أخرى" : x.status === 403 ? "رمز المركز غير صحيح" : x.status === 429 ? "محاولات كثيرة. انتظر ربع ساعة ثم حاول مرة أخرى" : x.code === "no_db" ? NO_DB : "تعذّر التسجيل، حاول مرة أخرى"); }
     } else {
       const t = v("lgTok"); if (!t) return fail("ألصق رمز الدخول"); busy = true; draw();
-      try { const r = await fetch("api/me", { headers: { authorization: "Bearer " + t } }); if (r.status === 401) return fail("الرمز غير صحيح"); if (!r.ok) return fail("الخادم لا يستجيب الآن، حاول بعد قليل"); setToken(t); stop(); done(); }
+      try { const r = await fetch("api/me", { headers: { authorization: "Bearer " + t } }); if (r.status === 401) return fail("الرمز غير صحيح"); if (!r.ok) return fail((await r.json().catch(() => ({}))).error === "no_db" ? NO_DB : "الخادم لا يستجيب الآن، حاول بعد قليل"); setToken(t); stop(); done(); }
       catch (x) { fail("تعذّر الاتصال. تأكد من الإنترنت وحاول مرة أخرى"); }
     }
   };

@@ -16,6 +16,8 @@ Quick version:
 
 There is no build step and no `package.json`, on purpose: Cloudflare serves `public/` as it is.
 
+Merging to `main` deploys to the teachers. Every pull request gets its own preview address from Cloudflare instead. A preview has no database and no codes, because `previews` in `wrangler.jsonc` is empty on purpose, so it can never reach the teachers' data. Open it and choose the demo.
+
 ## Try it without an account
 
 Open the app and choose «جرّب التطبيق ببيانات تجريبية», or add `#demo` to the address. The names are invented and nothing is saved.
