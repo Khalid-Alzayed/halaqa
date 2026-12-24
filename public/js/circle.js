@@ -1,10 +1,10 @@
 // شاشة الحلقة: الطلاب صفاً صفاً بأسمائهم الكاملة، ووردة الحلقة تُضيء بتلة لكل من سُجّل، ومعهما من عليه الدور.
 // على الجوال صفحة واحدة: الوردة في رأسها، والدور في شريط ثابت أسفلها. وعلى الحاسوب كتاب مفتوح: الأسماء في اليمنى، واليوم وصاحب الدور في اليسرى
 import { $, esc, ic, toast, sheet, confirmSheet, buzz, DESK, RM } from "./ui.js";
-import { S, saveRecs, setDate, setHalaqa, halaqat } from "./store.js";
+import { S, HIST, workOf, saveRecs, setDate, setHalaqa, halaqat } from "./store.js";
 import { fmt, hijri, today, addD, snap, stT, stG, nT } from "./dates.js";
-import { SN, spg, r1 } from "./quran.js";
-import { isAway, attL, rngT, summary, mkDraft, toRec } from "./records.js";
+import { SN, r1 } from "./quran.js";
+import { isAway, attL, rngT, summary, mkDraft, toRec, newWork } from "./records.js";
 import { planToday, stShort } from "./planner.js";
 import { miniRose, rosette, STAR } from "./rosette.js";
 import { openStudent, session } from "./session.js";
@@ -140,8 +140,10 @@ function saveAtt() {
   const add = [...picks].filter(id => !S.day[id]), rm = S.students.filter(s => S.day[s.id] && isAway(S.day[s.id]) && !picks.has(s.id)).map(s => ({ sid: s.id, date: S.date, rec: null }));
   mode = ""; if (rm.length) saveRecs(rm); if (add.length) absent(add); else { circle.repaint(); if (rm.length) toast("حُدّث الحضور"); }
 }
-function dayMenu() {
-  const R = S.students.map(s => S.day[s.id]).filter(Boolean), here = R.filter(e => !isAway(e)), pg = here.reduce((t, e) => t + (e.surah ? spg(e.surah, e.from, e.surah2 || e.surah, e.to) : 0), 0);
+async function dayMenu() {
+  const date = S.date, R = S.students.map(s => S.day[s.id]).filter(Boolean), here = R.filter(e => !isAway(e));
+  const work = date < addD(today(), -HIST) ? await workOf(R, date) : newWork(Object.values(S.hist).flatMap(Object.values)), pg = here.reduce((t, e) => t + work(e).pg, 0);
+  if (S.date !== date) return;                                   /* انتقل إلى يوم آخر أثناء القراءة */
   const away = R.filter(isAway).map(e => S.stu(e.sid)?.name || e.name), rv = here.filter(e => e.rFrom || e.juzs?.length).length, ex = here.reduce((t, e) => t + (e.ex?.length || 0), 0);
   sheet({ title: "ملخص " + fmt(S.date), html: `<div class="tiles"><div><b>${here.length}</b><span>حاضر من ${S.students.length}</span></div><div><b>${r1(pg)}</b><span>صفحة حفظ جديد</span></div><div><b>${rv}</b><span>حصص مراجعة</span></div><div><b>${ex}</b><span>اختبارات رسمية</span></div></div>
     ${away.length ? `<p><b>الغائبون:</b> ${away.map(esc).join("، ")}</p>` : ""}<div class="btns"><button type="button" class="btn ghost danger" data-clr>حذف كل تسجيلات هذا اليوم</button></div>`,

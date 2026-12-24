@@ -1,7 +1,7 @@
 // التقارير: ملخص الفترة بالكلام والأرقام، ومن يحتاج متابعة، وخريطة الحضور، والجدول الكامل وملف Excel
 import { esc, ic, segBtn, toast, fnSafe, DESK } from "./ui.js";
-import { S, coll, recsOf } from "./store.js";
-import { SN, LN, pn, spg, r1 } from "./quran.js";
+import { S, coll, recsOf, workOf } from "./store.js";
+import { SN, LN, pn, r1 } from "./quran.js";
 import { fmt, hijri, today, addD, weekStart, CLS, snap, mAdd, mEnd, mName, nT, stG, pgT, pgG } from "./dates.js";
 import { isAway, REM, hasWork, exT, gAdd, gEmpty, gN, mean, avgTxt, wAvg, wTxt, gLabel, summary, dayGrade, absStreak, exL, recCols } from "./records.js";
 import { planStatus, planNow } from "./planner.js";
@@ -17,9 +17,9 @@ function range(k = 0) {
   let [f, t] = tF > tT ? [tT, tF] : [tF, tT]; return { a: f + "-01", b: mEnd(t), label: mName(f) + " – " + mName(t), tag: f + "_" + t };
 }
 /* أرقام فترة واحدة */
-const totals = recs => {
+const totals = (recs, work) => {
   const here = recs.filter(e => !isAway(e)), G = gEmpty(); let pg = 0, rv = 0; const ex = [];
-  here.forEach(e => { if (e.surah) pg += spg(e.surah, e.from, e.surah2 || e.surah, e.to); if (e.rFrom || e.juzs?.length) rv++; ex.push(...exL(e)); gAdd(G, e); });
+  here.forEach(e => { pg += work(e).pg; if (e.rFrom || e.juzs?.length) rv++; ex.push(...exL(e)); gAdd(G, e); });
   return { n: recs.length, here: here.length, rate: recs.length ? here.length / recs.length : 0, pg, rv, ex, G, avg: wAvg(G) };
 };
 async function build() {
@@ -35,6 +35,7 @@ async function build() {
   /* حالة الخطة حتى نهاية الفترة، أو اليوم إن لم تنتهِ */
   const plans = {}, past = R.b < today(), withPlan = S.students.filter(s => s.plan && s.plan.start);
   await Promise.all(withPlan.map(async s => { try { const rs = await recsOf(s.id); plans[s.id] = past ? planStatus(s, rs, R.b) : planNow(s, rs); } catch (e) { /* بلا حالة */ } }));
+  const work = await workOf(all, R.b);
   if (me !== tok) return;
   const per = {}, det = [], days = [...new Set(cur.map(e => e.date))].sort(), grid = {};
   cur.forEach(e => {
@@ -42,7 +43,7 @@ async function build() {
     (grid[e.sid] = grid[e.sid] || {})[e.date] = e; p.mode = e.mode;
     if (e.att === "حاضر" || REM(e.att)) { p.pres++; if (REM(e.att)) p.exc++; if (!hasWork(e)) p.none++; } if (e.att === "غائب") p.abs++; p.ex.push(...exL(e));
     if (!isAway(e)) {
-      if (e.mode === "hifz" && e.surah) { p.pg += spg(e.surah, e.from, e.surah2 || e.surah, e.to); if (!p.first) p.first = `${SN[e.surah - 1]} ${e.from}`; p.last = `${SN[(e.surah2 || e.surah) - 1]} ${e.to}`; }
+      if (e.mode === "hifz" && e.surah) { p.pg += work(e).pg; if (!p.first) p.first = `${SN[e.surah - 1]} ${e.from}`; p.last = `${SN[(e.surah2 || e.surah) - 1]} ${e.to}`; }
       if (e.juz) p.juz = e.juz; if (e.lvl) p.lvl = e.lvl; if (e.rFrom) p.rev++; if (e.juzs) p.tests.push(...e.juzs); gAdd(p.G, e);
     }
     det.push([e.date, fmt(e.date, { weekday: "long" }), p.num, p.name, S.teachers[e.hid]?.name || "", ...recCols(e)]);
@@ -53,7 +54,7 @@ async function build() {
       [...new Set(p.tests)].sort((a, b) => a - b).map(pn).join("، "), p.ex.map(exT).join("، "), p.ex.length ? r1(mean(p.ex.map(x => x.sc))) : "", avgTxt(p.G.nw), avgTxt(p.G.rv), wTxt(p.G)]; });
   const head = ["الرقم", "الطالب", "المرحلة", "حضور", "منها عن بعد", "حضور بدون إنجاز", "غياب", "صفحات جديدة", "بداية الحفظ", "نهاية الحفظ", "مرات المراجعة", "الاختبارات التجريبية", "الاختبارات الرسمية", "متوسط درجات الاختبارات", "تقييم الحفظ", "تقييم المراجعة", "المتوسط العام"];
   if (Object.keys(plans).length) { head.push("خطة الحفظ"); rows.forEach((r, i) => r.push((plans[order[i]] || {}).txt || "—")); }
-  rep = { R, kind, off, head, rows, det, days, per, order, grid, plans, now: totals(cur), was: old && old.length ? totals(old) : null, hid: S.hid };
+  rep = { R, kind, off, head, rows, det, days, per, order, grid, plans, now: totals(cur, work), was: old && old.length ? totals(old, work) : null, hid: S.hid };
   reports.repaint();
 }
 
