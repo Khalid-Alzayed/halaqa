@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import crypto from "node:crypto";
 import { SA, SN, PS, gid, pageOf, spg } from "../public/js/quran.js";
-import { deriveLast, mkDraft, checkDraft, toRec, suggestGrade, redoPages, redoT, mkT, markLines, mushafMap, memRuns, stale, suggestReview, stumbles, juzFill, absStreak, cov, summary, parentMsg, recCols } from "../public/js/records.js";
+import { deriveLast, baseDate, mkDraft, checkDraft, toRec, suggestGrade, redoPages, redoT, mkT, markLines, mushafMap, memRuns, stale, suggestReview, stumbles, juzFill, absStreak, cov, summary, parentMsg, recCols } from "../public/js/records.js";
 import { planTrack, planToday, planNow, planStatus, planDefaults, jzT, jzG } from "../public/js/planner.js";
 import { addD, today, agoT, nT, stT, stG, pgT, pgG, ayT, snap, isCls, hijri, weekStart } from "../public/js/dates.js";
 import { randomStudent } from "./helpers.mjs";
@@ -25,6 +25,12 @@ test("a position set by hand counts until a newer recitation", () => {
   assert.equal(deriveLast({}, [hifz(addD(T, -9), 67, 1, 10)], base).surah, 18);
   assert.equal(deriveLast({}, [hifz(addD(T, 1), 18, 41, 50)], base).to, 50);
   assert.ok(cov({ dir: "down", last: {}, base }, []) > 200, "المحفوظ السابق يدخل في الحساب");
+});
+test("a position typed on a day without a halaqa moves on with what is recorded for the last one", () => {
+  const wed = "2026-12-23", thu = "2026-12-24", said = hifz(wed, 67, 13, 17), typed = date => ({ surah: 67, to: 12, date });
+  assert.equal(deriveLast({}, [said], typed(baseDate([], thu))).to, 17, "أُضيف الخميس وسُجّل له الأربعاء");
+  assert.equal(deriveLast({}, [said], typed(baseDate([said], thu))).to, 12, "صُحّح الموضع بعد التسجيل، فيبقى التصحيح");
+  assert.equal(baseDate([], wed), wed); assert.equal(baseDate([rec(wed, { att: "غائب" })], thu), wed);
 });
 test("what is memorised follows the student's own path, not one surah recited far from it", () => {
   const D = n => addD(T, n), near = (a, b, m) => assert.ok(Math.abs(a - b) < .06, `${m}: ${a} بدل ${b}`), one = (su, to = SA[su - 1]) => spg(su, 1, su, to), upto = su => spg(su, 1, 114, 6);

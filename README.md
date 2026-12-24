@@ -37,7 +37,7 @@ Open the app and choose «جرّب التطبيق ببيانات تجريبية�
 
 `docs` in D1 holds JSON documents (`students/…`, `recs/<student>_<date>`, `teachers/…`, `meta/…`). Fields worth knowing:
 - `recs.mk`: words marked in the mushaf, `[[surah, ayah, word number in the ayah, type]]`, where type 1 is a fath (the teacher had to give the word) and 2 is a tanbih (the student corrected himself once alerted). `suggestGrade` in `records.js` turns them into a suggested grade.
-- `students.base`: a position set by hand, `{ surah, to, date }`. It counts until a newer recitation is recorded.
+- `students.base`: a position set by hand, `{ surah, to, date }`. It counts until a recitation from that date on is recorded. The date is the last halaqa day, or today if the student already has a recitation on that day.
 - `students.last`: the current position. It is always worked out from the records, so correcting an old day cannot move it by mistake. `last.redo` is the passage to repeat, when the newest recitation was graded «يعاد».
 
 ## Test

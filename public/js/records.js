@@ -1,6 +1,6 @@
 // منطق السجلات: التقييم والمتوسطات والاختبارات والإحصاءات. دوال خالصة بلا DOM ولا شبكة
 import { SN, SA, SO, LN, PARTS, AYAT, PS, pn, cnt, spg, seg, gid, seqOf, r1, juzRange, lvlRange, nextAfter, clamp, juzOfPage, pageOf } from "./quran.js";
-import { fmt, addD, weekStart, dayNo, today, hijri, nT } from "./dates.js";
+import { fmt, addD, weekStart, dayNo, today, snap, hijri, nT } from "./dates.js";
 
 export const ATT = ["حاضر", "عن بعد", "غائب"], AWAY = ["غائب"];
 // "عن بعد" يُعامل كالحضور (يُسجّل له إنجاز ويُحسب حاضراً). "مستأذن" قيمة قديمة تُعامل كـ "عن بعد"
@@ -112,6 +112,9 @@ export function sProg(s) {
   return L.surah ? "الحفظ: وصل إلى " + SN[L.surah - 1] + " " + (L.to || "") : "الحفظ: لم يُسجّل موضع بعد";
 }
 
+/* تاريخ الموضع الذي يكتبه المعلم بيده: آخر يوم حلقة، فيتقدم بما يُسجَّل في ذلك اليوم ولو كُتب في غير يوم حلقة.
+   فإن كان فيه تسميع مسجّل فتاريخه اليوم نفسه، ليعلو عليه */
+export const baseDate = (rs = [], now = today()) => { const c = snap(now, -1); return rs.some(e => e.surah && !isAway(e) && e.date >= c) ? now : c; };
 /* s.last يُشتق من السجلات: أحدث حفظ وأحدث مراجعة حسب تاريخ اليوم (لا حسب وقت الإدخال)،
    فتعديل يوم قديم أو حذف سجل لا يغيّر موضع الطالب خطأً. removed = السجل المحذوف إن وُجد. تستعمله الواجهة والخادم */
 export function deriveLast(old, rs, base, removed) {
