@@ -3,7 +3,7 @@ import { esc, ic, segBtn, toast, DESK } from "./ui.js";
 import { S, allData, recsOf, getDoc, halaqat, setDate } from "./store.js";
 import { SN, PS, sa, r1, juzPages, pageOf, gid } from "./quran.js";
 import { fmt, today, agoT, stT, wkT, wkG, nT, pgT, ayT } from "./dates.js";
-import { profile, mushafMap, memRuns, juzFill, fresh, stale, stumbles, sProg, sDir, gLabel, mean, isAway, summary, rngT, exShort, etaTxt, wkLbl, absStreak, wTxt } from "./records.js";
+import { profile, mushafMap, memRuns, juzFill, fresh, stale, stumbles, FATH, TANBIH, sProg, sDir, gLabel, mean, isAway, summary, rngT, exShort, etaTxt, wkLbl, absStreak, wTxt } from "./records.js";
 import { planNow, stShort } from "./planner.js";
 import { juzRose, rosette } from "./rosette.js";
 import { studentBook, allBook } from "./excel.js";
@@ -83,7 +83,7 @@ function reviewSec() {
 }
 function stumbleSec() {
   const L = st.slice(0, 10);
-  return sec("stm", "مواضع التعثر", L.length ? "الكلمات التي عُلّمت في المصحف أثناء التسميع." : "", L.length ? `<ul class="stm">${L.map(x => `<li><button type="button" data-act="open" data-v="${pageOf(gid(x.s, x.a))}"><b class="hafs">${words ? esc(wordAt(x.s, x.a, x.w)) : "…"}</b><small>${SN[x.s - 1]} ${x.a}</small>${x.n > 1 ? `<span class="tag">${nT(x.n, ["مرة", "مرتان", "مرات", "مرة"])}</span>` : ""}</button></li>`).join("")}</ul>` : '<p class="mute">سمّع مع المصحف وعلّم الكلمة التي أخطأ فيها، فتجتمع هنا.</p>');
+  return sec("stm", "مواضع التعثر", L.length ? "كلمات التنبيه والفتح أثناء التسميع. الفتوح أولاً." : "", L.length ? `<ul class="stm">${L.map(x => `<li><button type="button" data-act="open" data-v="${pageOf(gid(x.s, x.a))}"><b class="hafs">${words ? esc(wordAt(x.s, x.a, x.w)) : "…"}</b><small>${SN[x.s - 1]} ${x.a}</small>${x.n > 1 ? `<span class="tag">${nT(x.n, ["مرة", "مرتان", "مرات", "مرة"])}</span>` : ""}</button></li>`).join("")}</ul>` : '<p class="mute">سمّع مع المصحف وعلّم مواضع التنبيه والفتح، فتجتمع هنا.</p>');
 }
 function weekSec() {
   const w = P.wk; if (!w || !w.pg) return ""; const L = w.L.slice(DESK.matches ? -20 : -10), max = Math.max(...L.map(x => x.pg), .5), i = week >= 0 && week < L.length ? week : L.length - 1, c = L[i], bi = L.reduce((b, x, k) => x.pg > L[b].pg ? k : b, 0);
@@ -141,5 +141,5 @@ export const student = {
 /* المصحف للعرض: المحفوظ واضح والباقي باهت، ومواضع التعثر ملوّنة */
 function read(p) {
   let R = memRuns(map); if (!R.length) R = [[1, 6236]];
-  openMushaf({ kind: "view", at: PS[p - 1], range: () => R, mk: st.map(x => [x.s, x.a, x.w, x.err ? 1 : 2]), prev: new Set(), pages: () => 1, onMark() {}, title: () => P.name + " · محفوظه من المصحف" });
+  openMushaf({ kind: "view", at: PS[p - 1], range: () => R, mk: st.map(x => [x.s, x.a, x.w, x.err ? FATH : TANBIH]), prev: new Set(), pages: () => 1, onMark() {}, title: () => P.name + " · محفوظه من المصحف" });
 }

@@ -1,7 +1,7 @@
-// المصحف: صفحات مصحف المدينة بأسطرها. ضغطة على الكلمة تعلّم خطأ ثم تردداً ثم تمسح، وضغطة على رقم الآية تحدد موضع التوقف
-import { $, esc, ic, DESK, buzz, openLayer, dropLayer } from "./ui.js";
+// المصحف: صفحات مصحف المدينة بأسطرها. ضغطة على الكلمة تعلّم تنبيهاً ثم فتحاً ثم تمسح، وضغطة على رقم الآية تحدد موضع التوقف
+import { $, esc, ic, DESK, buzz, toast, openLayer, dropLayer } from "./ui.js";
 import { SN, SA, gid, sa, seqOf, juzOfPage, SO } from "./quran.js";
-import { mkN, suggestGrade } from "./records.js";
+import { mkN, suggestGrade, redoT, FATH, TANBIH } from "./records.js";
 
 /* النص: كل صفحة أسطر، وكل كلمة { t, g: معرّف الآية, i: رقمها في الآية (من 1), end } */
 let raw = null, first = null, loading = null; const PG = new Map();
@@ -19,6 +19,29 @@ function page(p) {
 }
 /* نص كلمة بعينها، لمواضع التعثر */
 export function wordAt(s, a, w) { const g = gid(s, a), L = page(pageFor(g)).flat(); return (L.find(x => x.g === g && x.i === w) || {}).t || ""; }
+/* صفحة من المصحف مرسومة على لوحة عرضها w من أعلى y، وكلماتها المعلّمة ملوّنة. تعيد موضع نهايتها */
+const LH = 1.72;
+export function drawPage(x, p, { X, y, w, mk, R }) {
+  const rows = [], K = new Map(mk.map(m => [m[0] + ":" + m[1] + ":" + m[2], m[3]])), font = fs => `${fs}px "KFGQPC Hafs"`;
+  page(p).forEach(l => {
+    const [s, a] = sa(l[0].g); if (a === 1 && l[0].i === 1) { rows.push({ h: "سورة " + SN[s - 1] }); if (s !== 1 && s !== 9) rows.push({ b: "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ" }); }
+    rows.push({ l: l.flatMap(o => { const [s, a] = sa(o.g), on = inR(R, o.g); return [{ t: o.t, on, k: K.get(s + ":" + a + ":" + o.i) }, ...(o.end ? [{ t: aNum(a), on, ay: 1 }] : [])]; }) });
+  });
+  x.save(); x.direction = "rtl"; x.textBaseline = "alphabetic"; x.font = font(50);
+  const wide = r => r.l.reduce((t, o) => t + (o.w = x.measureText(o.t).width), 0) + (r.l.length - 1) * 11, big = Math.max(...rows.filter(r => r.l).map(r => r.n = wide(r)));
+  const fs = Math.min(p < 3 ? w / 13 : w / 14, 50 * w / big), k = fs / 50, full = Math.min(w, big * k), rh = fs * LH, mid = X + w / 2;
+  rows.forEach((r, i) => {
+    const top = y + i * rh, by = top + rh * .66;
+    if (r.h) { x.fillStyle = "#F3E6CB"; x.fillRect(mid - full / 2, top + rh * .1, full, rh * .8); x.fillStyle = "#5A2E1B"; x.textAlign = "center"; x.font = `600 ${fs * .8}px 'Reem Kufi'`; x.fillText(r.h, mid, by); return; }
+    x.font = font(fs); if (r.b) { x.textAlign = "center"; x.fillStyle = "#23150C"; x.fillText(r.b, mid, by); return; }
+    const own = r.n * k, wide = own > full * .74 && p > 2 ? full : own, gap = r.l.length > 1 ? (wide - r.l.reduce((t, o) => t + o.w * k, 0)) / (r.l.length - 1) : 0; let at = mid + wide / 2; x.textAlign = "right";
+    r.l.forEach(o => {
+      const ow = o.w * k; if (o.k) { x.fillStyle = o.k === FATH ? "#F2B8AE" : "#F6D98B"; x.beginPath(); x.roundRect(at - ow - 5, top + rh * .06, ow + 10, rh * .88, 12); x.fill(); if (o.k === FATH) { x.fillStyle = "#A3281C"; x.fillRect(at - ow - 1, top + rh * .94 - 5, ow + 2, 5); } }
+      x.fillStyle = o.on ? (o.ay ? "#924D2C" : "#23150C") : o.ay ? "#D8BCA9" : "#B1A99E"; x.fillText(o.t, at, by); at -= ow + gap;
+    });
+  });
+  x.restore(); return y + rows.length * rh;
+}
 const aNum = n => "۝" + String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
 
 let M = null;
@@ -82,13 +105,13 @@ export function repaintMushaf(o) {
 function word(e) {
   const y = e.target.closest(".ay"); if (y) { if (M.onEnd) { buzz(10); M.onEnd(+y.dataset.g); } return; }
   const w = e.target.closest(".w"); if (!w || M.kind === "view") return; const [s, a, i] = w.dataset.w.split(":").map(Number), j = M.mk.findIndex(m => m[0] === s && m[1] === a && m[2] === i);
-  if (j < 0) M.mk.push([s, a, i, 1]); else if (M.mk[j][3] === 1) M.mk[j][3] = 2; else M.mk.splice(j, 1);
+  if (j < 0) { M.mk.push([s, a, i, TANBIH]); if (!inR(M.range(), gid(s, a))) toast("هذه الكلمة خارج مقدار التسميع، فلا تدخل في التقييم"); } else if (M.mk[j][3] === TANBIH) M.mk[j][3] = FATH; else M.mk.splice(j, 1);
   buzz(8); M.onMark(); repaintMushaf();
 }
 function foot() {
   if (M.kind === "view") { $(".m-f", M.el).innerHTML = `<p class="m-r">${esc(M.title())}</p><p class="m-tip">الكلمات الملوّنة مواضع تعثر سابقة، والباهت لم يُحفظ بعد.</p>`; return; }
-  const f = $(".m-f", M.el), e = mkN(M.mk, 1), t = mkN(M.mk, 2), g = suggestGrade(M.inside ? M.inside() : M.mk, M.pages());
-  f.innerHTML = `<p class="m-r">${esc(M.title())}</p><div class="m-c"><span class="k1"><b>${e}</b> خطأ</span><span class="k2"><b>${t}</b> تردد</span><button type="button" class="btn" data-m="done">${M.onGrade ? "اعتماد «" + g + "»" : "تم"}</button></div><p class="m-tip">${M.kind === "new" ? "اضغط الكلمة: خطأ، ثم تردد، ثم تُمسح. واضغط رقم الآية حيث توقف الطالب." : "اضغط الكلمة: خطأ، ثم تردد، ثم تُمسح."}</p>`; f.dataset.g = g;
+  const f = $(".m-f", M.el), mk = M.inside ? M.inside() : M.mk, g = suggestGrade(mk, M.pages()), redo = redoT(mk);
+  f.innerHTML = `<p class="m-r">${esc(M.title())}</p><div class="m-c"><span class="k2"><b>${mkN(mk, TANBIH)}</b> تنبيه</span><span class="k1"><b>${mkN(mk, FATH)}</b> فتح</span><button type="button" class="btn" data-m="done">${M.onGrade ? "اعتماد «" + g + "»" : "تم"}</button></div>${redo ? `<p class="m-tip redo" role="status">${redo}</p>` : ""}<p class="m-tip">اضغط الكلمة مرة للتنبيه، ومرتين للفتح، والثالثة تمسح.${M.kind === "new" ? " واضغط رقم الآية حيث توقف الطالب." : ""}</p>`; f.dataset.g = g;
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("#mushaf [data-m]"); if (!b || !M) return; const a = b.dataset.m;

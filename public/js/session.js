@@ -2,8 +2,8 @@
 import { $, esc, ic, morph, segBtn, toast, buzz, DESK, openLayer, dropLayer, shortNames } from "./ui.js";
 import { S, saveRecs, recsOf, onChange } from "./store.js";
 import { SN, SA, LN, LV, LT, PARTS, gid, sa, seqOf, spg, cnt, pageOf, clamp, seg as segPg, SO } from "./quran.js";
-import { fmt, agoT, dayNo, nT, pgT, ayT } from "./dates.js";
-import { ATT, MODE, GR, EX_MAX, EX_PASS, isAway, mkDraft, fixR, checkDraft, toRec, testJ, curR, summary, rngT, exN, sDir, mkN, suggestGrade, mushafMap, suggestReview, stumbles } from "./records.js";
+import { fmt, agoT, dayNo, pgT, ayT } from "./dates.js";
+import { ATT, MODE, GR, EX_MAX, EX_PASS, isAway, mkDraft, fixR, checkDraft, toRec, testJ, curR, summary, rngT, exN, deriveLast, sDir, mkT, suggestGrade, redoT, mushafMap, suggestReview, stumbles } from "./records.js";
 import { planToday } from "./planner.js";
 import { rosette } from "./rosette.js";
 import { circle, nextOf, idle } from "./circle.js";
@@ -43,16 +43,19 @@ export function openStudent(sid) {
   id = sid; const rec = S.day[sid]; d = mkDraft(s, rec); base = JSON.stringify(d); err = ""; manual = !rec && !(s.last && s.last.surah); hist = null; delAsk = false;
   circle.focusOn(sid); el().classList.add("open"); document.documentElement.classList.add("in-session"); render(); circle.repaint();
   const b = $(".se-b", el()); if (b) b.scrollTop = 0; strip(true);
-  recsOf(sid).then(rs => { if (id !== sid) return; const before = rs.filter(e => e.date < S.date); hist = { rs: before, map: mushafMap({ ...s, last: before.find(e => e.surah) ? null : s.last }, before, S.date), was: new Set(stumbles(before).map(x => x.s + ":" + x.a + ":" + x.w)) }; render(); }).catch(() => {});
+  recsOf(sid).then(rs => { if (id !== sid) return; again(s, rs, rec); const before = rs.filter(e => e.date < S.date); hist = { rs: before, map: mushafMap({ ...s, last: before.find(e => e.surah) ? null : s.last }, before, S.date), was: new Set(stumbles(before).map(x => x.s + ":" + x.a + ":" + x.w)) }; render(); }).catch(() => {});
 }
+/* تسميع قُيّم «يعاد» قبل أن يعرف التطبيق إعادة المقطع: يُستنتج من السجلات */
+function again(s, rs, rec) { if (rec || S.day[s.id] || s.last?.redo) return; const l = deriveLast(s.last, rs, s.base); if (!l.redo) return; s.last = l; if (!dirty()) { d = mkDraft(s); base = JSON.stringify(d); } }
+const isRedo = s => { const r = s.last?.redo; return !S.day[s.id] && r && ["surah", "from", "surah2", "to"].every(k => r[k] === d[k]); };
 const dirty = () => d && JSON.stringify(d) !== base;
 /* وصول تحديث من جهاز آخر: لا يُستبدل ما يكتبه المعلم الآن */
 onChange(() => { if (!id) { if (DESK.matches) render(); return; } if (!S.stu(id)) return session.close(); if (!dirty()) { const n = mkDraft(S.stu(id), S.day[id]); if (JSON.stringify(n) !== base) { d = n; base = JSON.stringify(n); } } render(); });
 DESK.addEventListener("change", () => render());
 
 /* ——— القالب ——— */
-const grades = (k, sug) => `<div class="grades" role="group" aria-label="التقييم">${GR.map((g, i) => `<button type="button" data-act="grade" data-f="${k}" data-v="${g}" class="gr${5 - i}" aria-pressed="${d[k] === g}">${g}</button>`).join("")}</div>${sug && d[k] !== sug.g ? `<button type="button" class="sug" data-act="grade" data-f="${k}" data-v="${sug.g}">${ic("book")}<span>${sug.t}، المقترح: <b>${sug.g}</b></span></button>` : ""}`;
-const marks = (R, pg) => { const m = within(R); if (!m.length) return null; const e = mkN(m, 1), t = mkN(m, 2); return { g: suggestGrade(m, pg), t: [e && nT(e, ["خطأ واحد", "خطآن", "أخطاء", "خطأً"]), t && nT(t, ["تردد واحد", "ترددان", "ترددات", "تردداً"])].filter(Boolean).join(" و") }; };
+const grades = (k, sug) => `<div class="grades" role="group" aria-label="التقييم">${GR.map((g, i) => `<button type="button" data-act="grade" data-f="${k}" data-v="${g}" class="gr${5 - i}" aria-pressed="${d[k] === g}">${g}</button>`).join("")}</div>${sug && d[k] !== sug.g ? `<button type="button" class="sug" data-act="grade" data-f="${k}" data-v="${sug.g}">${ic("book")}<span>${sug.t}، المقترح: <b>${sug.g}</b></span></button>` : ""}${sug && sug.redo ? `<p class="redo">${sug.redo}${d.note.includes(sug.redo) ? "" : ` <button type="button" class="lnk" data-act="note" data-v="${sug.redo}">أضفها إلى الملاحظة</button>`}</p>` : ""}`;
+const marks = (R, pg) => { const m = within(R); if (!m.length) return null; return { g: suggestGrade(m, pg), t: mkT(m), redo: redoT(m) }; };
 const surOpts = (sel, a = 1, b = 114) => SN.map((n, i) => i + 1 < a || i + 1 > b ? "" : `<option value="${i + 1}"${i + 1 == sel ? " selected" : ""}>${i + 1}. ${n}</option>`).join("");
 const card = (k, on, title, sub, body, act = "task") => `<section class="task${on ? " on" : ""}" data-k="${k}"><button type="button" class="t-h" data-act="${act}" data-v="${k}" aria-expanded="${on}"><span class="t-c">${on ? ic("check") : ""}</span><span class="t-t"><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</span></button>${on ? `<div class="t-b">${body}</div>` : ""}</section>`;
 
@@ -60,6 +63,7 @@ function newCard(s) {
   const pg = newPages(), e = ends(), p = s.plan && planToday(s, S.date, S.day[s.id]), q = S0();
   const quick = e ? [["-1", "− آية", e[1] > e[0]], ["+1", "+ آية", e[1] < 6235], ["h", "نصف صفحة", 1], ["p", "صفحة", 1], ["s", "آخر السورة", 1], ...(p && p.end ? [["plan", `حتى الخطة (${SN[p.end[0] - 1]} ${p.end[1]})`, 1]] : [])].filter(x => x[2]) : [];
   return card("didNew", d.didNew, "حفظ جديد", d.didNew ? "" : "لم يُسمّع جديداً", !d.didNew ? "" : `
+    ${isRedo(s) ? `<p class="redo">إعادة مقطع الحصة الماضية <button type="button" class="lnk" data-act="skipRedo">انتقل إلى ما بعده</button></p>` : ""}
     <div class="por"><b>${okNew() ? esc(rngT(d)) : "تحقق من الآيات"}</b><span>${okNew() ? (pg < .05 ? "" : pgT(pg) + " · ") + ayT(cnt(d.surah, d.from, d.surah2, d.to)) : ""}</span></div>
     ${e ? `<div class="strip" id="strip" data-act="strip">${cells(q, e)}</div>` : ""}
     <div class="quick">${quick.map(([v, t]) => `<button type="button" data-act="end" data-v="${v}">${esc(t)}</button>`).join("")}</div>
@@ -140,6 +144,7 @@ export function initSession() {
     if (a === "jz") { const j = +v; d.juzs = d.juzs.includes(j) ? d.juzs.filter(x => x !== j) : [...d.juzs, j]; return upd(); }
     if (a === "jg") { const ids = (v === "7" ? LT : LV(+v)).map(p => p[0]), all = ids.every(j => d.juzs.includes(j)); d.juzs = all ? d.juzs.filter(j => !ids.includes(j)) : [...new Set([...d.juzs, ...ids])]; return upd(); }
     if (a === "ex") { const j = +v; d.ex = d.ex.some(x => x.j === j) ? d.ex.filter(x => x.j !== j) : [...d.ex, { j, sc: "" }]; upd(); $(`[data-exs="${j}"]`, box)?.focus(); return; }
+    if (a === "skipRedo") { const s = S.stu(id), n = mkDraft({ ...s, last: { ...s.last, redo: null } }); ["surah", "from", "surah2", "to"].forEach(k => d[k] = n[k]); upd(); return strip(); }
     if (a === "sugRev") { [d.rFrom, d.rTo] = v.split(":").map(Number); return upd(); }
     if (a === "note") { d.note = (d.note.trim() ? d.note.trim() + "، " : "") + v; return upd(); }
     if (a === "goplan") { location.hash = "plan-" + id; return; } if (a === "profile") { location.hash = "student-" + id; return; }

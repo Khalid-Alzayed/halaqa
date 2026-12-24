@@ -34,6 +34,12 @@ test("saving, editing an old day and deleting keep the student's position right"
   await call(t1.token, "POST", "recs", { items: [{ sid: "s1", date: "2026-12-20", rec: null, t: 2 }] });
   assert.equal((await S("s1")).last.surah, undefined);
 });
+test("a passage graded «يعاد» is kept to repeat until it passes", async () => {
+  const { call, t1, S } = await setup(), P = { surah: 78, from: 1, surah2: 78, to: 10 }, save = (d, x) => call(t1.token, "POST", "recs", { items: [rec("s1", d, t1.tid, x)] });
+  const r = await save("2026-12-20", { ...P, gNew: "يعاد" }); assert.equal(r.s, 200); assert.deepEqual((await S("s1")).last.redo, P);
+  await save("2026-12-21", { att: "غائب" }); assert.deepEqual((await S("s1")).last.redo, P, "الغياب لا يُسقط الإعادة");
+  await save("2026-12-22", { ...P, gNew: "جيد" }); assert.equal((await S("s1")).last.redo, undefined);
+});
 test("a queued offline save never overwrites a newer record", async () => {
   const { call, t1 } = await setup();
   await call(t1.token, "POST", "recs", { items: [rec("s1", "2026-12-22", t1.tid, { t: 50, note: "new" })] });

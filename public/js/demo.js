@@ -2,7 +2,7 @@
 // تُفتح من شاشة الدخول أو بإضافة #demo إلى الرابط
 import { SA, PARTS, seqOf, sa, gid } from "./quran.js";
 import { today, addD, isCls, snap } from "./dates.js";
-import { GR, deriveLast } from "./records.js";
+import { GR, FATH, TANBIH, deriveLast } from "./records.js";
 
 const rnd = seed => { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 const H = [["d1", "أ. سالم", true], ["d2", "أ. ياسر"], ["d3", "أ. منصور"]];
@@ -22,7 +22,7 @@ function seed() {
     const R = rnd(num * 7919 + 13), sid = h + "s" + (i + 1), S = seqOf(dir), I = (a, b) => a + Math.floor(R() * (b - a + 1));
     let k = S.pos[gid(start, 1)], ex = 0, lastDone = null; const recs = [];
     const grade = () => { const v = q + (R() - .5) * .5; return GR[v > .85 ? 0 : v > .65 ? 1 : v > .45 ? 2 : v > .25 ? 3 : 4]; };
-    const mk = (e, n) => { const m = []; for (let j = 0; j < n; j++) { const g = S.seq[Math.max(0, k - 1 - I(0, size - 1))], [s, a] = sa(g); m.push([s, a, I(1, SA[s - 1] > 100 ? 6 : 3), R() < .7 ? 1 : 2]); } if (m.length) e.mk = m; };
+    const mk = (e, n) => { const m = []; for (let j = 0; j < n; j++) { const g = S.seq[Math.max(0, k - 1 - I(0, size - 1))], [s, a] = sa(g); m.push([s, a, I(1, SA[s - 1] > 100 ? 6 : 3), R() < .3 ? FATH : TANBIH]); } if (m.length) e.mk = m; };
     for (let d = from; d <= now; d = addD(d, 1)) {
       if (!isCls(d)) continue;
       if (d === now && h === "d1" && i > 4) continue;                     /* اليوم: خمسة سُجّلوا والباقي ينتظر */

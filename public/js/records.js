@@ -1,5 +1,5 @@
 // منطق السجلات: التقييم والمتوسطات والاختبارات والإحصاءات. دوال خالصة بلا DOM ولا شبكة
-import { SN, SA, SO, LN, PARTS, AYAT, PS, pn, cnt, spg, seg, gid, seqOf, r1, juzRange, lvlRange, nextAfter, clamp, juzOfPage } from "./quran.js";
+import { SN, SA, SO, LN, PARTS, AYAT, PS, pn, cnt, spg, seg, gid, seqOf, r1, juzRange, lvlRange, nextAfter, clamp, juzOfPage, pageOf } from "./quran.js";
 import { fmt, addD, weekStart, dayNo, today, hijri, nT } from "./dates.js";
 
 export const ATT = ["حاضر", "عن بعد", "غائب"], AWAY = ["غائب"];
@@ -118,6 +118,7 @@ export function deriveLast(old, rs, base, removed) {
   const L = { ...(old || {}) }, S = [...rs].filter(e => !isAway(e)).sort((a, b) => a.date < b.date ? 1 : -1);
   const n = S.find(e => e.surah), r = S.find(e => e.rFrom || (e.juzs && e.juzs.length));
   const useBase = base && base.surah && (!n || (base.date || "") > n.date);
+  delete L.redo; if (n && !useBase && gvNew(n) === 1) L.redo = { surah: n.surah, from: n.from, surah2: n.surah2 || n.surah, to: n.to };   // «يعاد»: المقطع نفسه في الحصة التالية
   if (useBase) { L.surah = base.surah; L.to = base.to; }
   else if (n) {
     const b = n.surah2 || n.surah, c = n.surah === b ? n.to - n.from + 1 : 0; L.surah = b; L.to = n.to;
@@ -145,8 +146,8 @@ export function mkDraft(s, e) {
     from: e.from || 1, to: e.to || 1, rFrom: e.rFrom || 114, rTo: e.rTo || 114, juz: e.juz || 30, lvl: e.lvl || L.lvl || 1, mk: Array.isArray(e.mk) ? e.mk.map(m => [...m]) : [] });
   let sur = L.surah || (sDir(s) === "up" ? 1 : 114), from = (L.to || 0) + 1;
   if (L.surah && from > SA[sur - 1]) [sur, from] = nextAfter(sDir(s), sur, SA[sur - 1]) || [sur, 1];
-  const size = L.size || 5;
-  return fixR({ mode: s.mode || "hifz", att: "حاضر", surah: sur, surah2: sur, from, to: clamp(from + size - 1, from, SA[sur - 1]),
+  const size = L.size || 5, R = L.redo || { surah: sur, surah2: sur, from, to: clamp(from + size - 1, from, SA[sur - 1]) };
+  return fixR({ mode: s.mode || "hifz", att: "حاضر", surah: R.surah, surah2: R.surah2, from: R.from, to: R.to,
     rFrom: L.rFrom || sur, rTo: L.rTo || sur, juz: L.juz || 30, gNew: "", gRev: "", didNew: (s.mode || "hifz") === "hifz", didRev: false, didEx: false, ex: [], note: "",
     rtype: L.rtype || "sard", juzs: [], lvl: L.lvl || 1, mk: [] });
 }
@@ -187,12 +188,22 @@ export function toRec(s, d, date, hid) {
   return e;
 }
 
-/* ——— علامات التسميع: mk = [[سورة، آية، رقم الكلمة في الآية، النوع]] والنوع 1 خطأ، 2 تردد ——— */
+/* ——— علامات التسميع: mk = [[سورة، آية، رقم الكلمة في الآية، النوع]] ———
+   التنبيه: أخطأ الطالب فنبّهه المعلم فصحّح بنفسه. الفتح: لم يستطع فلقّنه المعلم الكلمة */
+export const FATH = 1, TANBIH = 2;
 export const mkN = (mk, t) => (mk || []).filter(m => m[3] === t).length;
-/* اقتراح فقط، والمعلم هو من يقيّم: التردد بنصف خطأ، ويُقاس على مقدار التسميع (صفحة على الأقل) */
+export const mkT = mk => { const f = mkN(mk, FATH), t = mkN(mk, TANBIH); return [f && nT(f, ["فتح واحد", "فتحان", "فتوح", "فتحاً"]), t && nT(t, ["تنبيه واحد", "تنبيهان", "تنبيهات", "تنبيهاً"])].filter(Boolean).join(" و"); };
+/* المسموح فتح واحد في كل ثلث صفحة، فالصفحة التي تبلغ PF فتوح تعاد. وكل TF تنبيهات تُنزل التقييم بقدر فتح واحد، ولا تُعيد وحدها */
+const PF = 3, TF = 4;
+/* صفحات المصحف التي تعاد */
+export function redoPages(mk) { const n = {}; (mk || []).forEach(m => { if (m[3] === FATH) { const p = pageOf(gid(m[0], m[1])); n[p] = (n[p] || 0) + 1; } }); return Object.keys(n).map(Number).filter(p => n[p] >= PF); }
+export const redoT = mk => { const P = redoPages(mk); return !P.length ? "" : P.length === 1 ? "تعاد صفحة " + P[0] : "تعاد الصفحات " + P.join("، "); };
+/* اقتراح فقط، والمعلم هو من يقيّم. الحدّ بقدر التسميع، ولا يقل عن فتحين حتى لا يُعاد مقطع قصير بفتح واحد.
+   في الصفحة: بلا فتح ممتاز، وفتح جيد جداً، وفتحان جيد، وثلاثة يعاد. وما فيه صفحة تعاد لا يزيد على جيد */
 export function suggestGrade(mk, pages) {
-  const v = (mkN(mk, 1) + mkN(mk, 2) / 2) / Math.max(1, pages || 1);
-  return v <= .5 ? GR[0] : v <= 2 ? GR[1] : v <= 4 ? GR[2] : v <= 6 ? GR[3] : GR[4];
+  const f = mkN(mk, FATH), max = Math.max(2, PF * (pages || 0)); if (f >= max - .1) return GR[4];   // .1 لصفحة تزيد آية أو تنقصها
+  const v = (f + mkN(mk, TANBIH) / TF) / max * PF, i = v <= .5 ? 0 : v <= 1.5 ? 1 : v <= 2.5 ? 2 : 3;
+  return GR[redoPages(mk).length ? Math.max(2, i) : i];
 }
 
 /* ——— إحصاءات الطالب ——— */
@@ -242,7 +253,7 @@ export function profile(s, recs) {
 
 /* ——— خريطة المصحف: متى سُمعت كل صفحة محفوظة آخر مرة ——— */
 /* المدى الذي سُمع في سجل واحد، كأزواج معرّفات آيات [من، إلى] */
-function heard(e) {
+export function heard(e) {
   if (isAway(e)) return [];
   const out = [], sur = (a, b) => { const x = Math.min(a, b), y = Math.max(a, b); out.push([SO[x - 1] + 1, SO[y]]); };
   if (e.surah) {
@@ -300,12 +311,20 @@ export function suggestReview(map, dir, pages = 2) {
 /* مواضع التعثر المتكررة: [سورة، آية، كلمة، عدد المرات، آخر تاريخ] */
 export function stumbles(rs) {
   const M = {};
-  rs.forEach(e => (e.mk || []).forEach(([s, a, w, t]) => { const k = s + ":" + a + ":" + w, x = M[k] = M[k] || { s, a, w, n: 0, err: 0, date: "" }; x.n++; if (t === 1) x.err++; if (e.date > x.date) x.date = e.date; }));
+  rs.forEach(e => (e.mk || []).forEach(([s, a, w, t]) => { const k = s + ":" + a + ":" + w, x = M[k] = M[k] || { s, a, w, n: 0, err: 0, date: "" }; x.n++; if (t === FATH) x.err++; if (e.date > x.date) x.date = e.date; }));
   return Object.values(M).sort((a, b) => b.err - a.err || b.n - a.n || (a.date < b.date ? 1 : -1));
 }
 /* غياب متتابع حتى آخر يوم مسجّل */
 export function absStreak(rs) { let n = 0; for (const e of [...rs].sort((a, b) => a.date < b.date ? 1 : -1)) { if (!isAway(e)) break; n++; } return n; }
 
+/* علامات السجل داخل ما سُمّع فيه */
+export const recMarks = e => { const R = heard(e); return (e.mk || []).filter(m => { const g = gid(m[0], m[1]); return R.some(([a, b]) => g >= a && g <= b); }); };
+/* مواضع المراجعة لولي الأمر، سطر لكل سورة: «المرسلات: فتح في 14 و16، تنبيه في 13» */
+export function markLines(e) {
+  const M = {}; recMarks(e).forEach(([s, a, , t]) => { const x = M[s] = M[s] || { [FATH]: new Set(), [TANBIH]: new Set() }; x[t]?.add(a); });
+  const T = (n, A) => { const L = [...A].sort((x, y) => x - y); return !L.length ? "" : n + (L.length === 1 ? " في الآية " : L.length === 2 ? " في الآيتين " : " في الآيات ") + L.join(" و"); };
+  return Object.keys(M).map(s => `${SN[s - 1]}: ` + [T("فتح", M[s][FATH]), T("تنبيه", M[s][TANBIH])].filter(Boolean).join("، "));
+}
 /* رسالة ولي الأمر */
 export function parentMsg(s, e, hname) {
   const L = ["السلام عليكم ورحمة الله وبركاته", `تقرير الطالب ${s.name} — ${fmt(e.date)} (${hijri(e.date)})`, ""];
@@ -317,7 +336,9 @@ export function parentMsg(s, e, hname) {
     if (e.juzs && e.juzs.length) L.push(`• اختبار تجريبي: ${e.juzs.map(pn).join("، ")}${e.gRev ? " — " + e.gRev : ""}`);
     exL(e).forEach(x => L.push("• " + exT(x)));
     if (!hasWork(e)) L.push("• لم يُسجّل له إنجاز اليوم");
-    if (e.surah) { const n = nextAfter(sDir(s), e.surah2 || e.surah, e.to); if (n) L.push(`• التالي: من ${SN[n[0] - 1]} آية ${n[1]}`); }
+    const K = markLines(e); if (K.length) L.push("• مواضع تحتاج إلى مراجعة أكثر:", ...K.map(x => "   - " + x), "   (الفتح: لُقّن الكلمة. التنبيه: نُبّه فصحّح بنفسه)");
+    if (e.surah && gvNew(e) === 1) L.push(`• التالي: إعادة ${rngT(e)}`);
+    else if (e.surah) { const n = nextAfter(sDir(s), e.surah2 || e.surah, e.to); if (n) L.push(`• التالي: من ${SN[n[0] - 1]} آية ${n[1]}`); }
   }
   if (e.note) L.push("• ملاحظة المعلم: " + e.note);
   L.push("", "حلقة " + hname + " — حلقات جامع العجلان");
