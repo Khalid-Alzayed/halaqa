@@ -3,7 +3,7 @@ import { $, esc, ic, segBtn, toast, sheet, confirmSheet, saveFile, themePref, se
 import { S, LS, api, coll, putDoc, patchDoc, getToken, setToken, addStudents, editStudent, recsOf, refresh, loadTeachers, forget, halaqat, emit } from "./store.js";
 import { SN, SA } from "./quran.js";
 import { today, stT, nT } from "./dates.js";
-import { WT, WT0, WK, sDir, deriveLast, isAway } from "./records.js";
+import { WT, WT0, WK, sDir, deriveLast, baseDate, isAway } from "./records.js";
 
 let names = "", counts = null, W = null, wErr = "", busy = false, ot = 0, showArch = false;
 const net = (e, t) => toast(e && e.net ? "لا يوجد اتصال، حاول بعد قليل" : t);
@@ -80,7 +80,7 @@ async function loadCounts() { if (!S.owner) return; try { await loadTeachers(); 
 
 async function add() {
   const P = parse(names); if (!P.length || busy) return; busy = true; manage.repaint(); let n = 0;
-  try { n = await addStudents(P.map(p => p.at ? { name: p.name.slice(0, 80), base: { surah: p.at[0], to: p.at[1], date: today() }, last: { surah: p.at[0], to: p.at[1], size: 5 } } : { name: p.name.slice(0, 80) }), i => n = i); names = ""; toast("أُضيف " + nT(n, ["طالب واحد", "طالبان", "طلاب", "طالباً"]), [{ label: "افتح الحلقة", run: () => location.hash = "circle" }]); }
+  try { n = await addStudents(P.map(p => p.at ? { name: p.name.slice(0, 80), base: { surah: p.at[0], to: p.at[1], date: baseDate() }, last: { surah: p.at[0], to: p.at[1], size: 5 } } : { name: p.name.slice(0, 80) }), i => n = i); names = ""; toast("أُضيف " + nT(n, ["طالب واحد", "طالبان", "طلاب", "طالباً"]), [{ label: "افتح الحلقة", run: () => location.hash = "circle" }]); }
   catch (e) { names = P.slice(n).map(p => p.name + (p.at ? " - " + SN[p.at[0] - 1] + " " + p.at[1] : "")).join("\n"); const t = $("#mAdd"); if (t) t.value = names; net(e, n ? `أُضيف ${n} وتعذّرت إضافة الباقي` : "تعذّرت الإضافة"); }
   busy = false; loadCounts();
 }
@@ -105,7 +105,7 @@ function editSheet(s) {
       const patch = { name, dir: v.dir };
       if (v.sur + ":" + v.to !== was) {
         if (!(v.to >= 1 && v.to <= SA[v.sur - 1])) { err = `الآية يجب أن تكون بين 1 و ${SA[v.sur - 1]}`; return sh.set(html()); }
-        try { const rs = await recsOf(s.id, true); if (rs.some(r => r.surah && !isAway(r) && r.date >= today())) { err = "للطالب تسميع مسجّل اليوم. عدّل التسجيل نفسه من الحلقة."; return sh.set(html()); } patch.base = { surah: v.sur, to: v.to, date: today() }; patch.last = deriveLast(s.last, rs, patch.base, null); } catch (x) { return net(x, "تعذّر قراءة سجل الطالب"); }
+        try { const rs = await recsOf(s.id, true); if (rs.some(r => r.surah && !isAway(r) && r.date >= today())) { err = "للطالب تسميع مسجّل اليوم. عدّل التسجيل نفسه من الحلقة."; return sh.set(html()); } patch.base = { surah: v.sur, to: v.to, date: baseDate(rs) }; patch.last = deriveLast(s.last, rs, patch.base, null); } catch (x) { return net(x, "تعذّر قراءة سجل الطالب"); }
       }
       try { await editStudent(s, patch); close(); toast("حُفظت بيانات " + name); } catch (x) { err = x.net ? "لا يوجد اتصال" : "تعذّر الحفظ"; sh.set(html()); }
     } });
