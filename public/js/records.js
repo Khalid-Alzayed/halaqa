@@ -1,5 +1,5 @@
 // منطق السجلات: التقييم والمتوسطات والاختبارات والإحصاءات. دوال خالصة بلا DOM ولا شبكة
-import { SN, SA, SO, LN, PARTS, AYAT, PS, pn, cnt, spg, seg, gid, seqOf, r1, juzRange, lvlRange, nextAfter, clamp, juzOfPage, pageOf } from "./quran.js";
+import { SN, SA, SO, LN, PARTS, AYAT, PS, pn, cnt, spg, seg, gseg, gid, seqOf, r1, juzRange, lvlRange, nextAfter, clamp, juzOfPage, pageOf } from "./quran.js";
 import { fmt, addD, weekStart, dayNo, today, snap, hijri, nT } from "./dates.js";
 
 export const ATT = ["حاضر", "عن بعد", "غائب"], AWAY = ["غائب"];
@@ -209,15 +209,35 @@ export function suggestGrade(mk, pages) {
   return GR[redoPages(mk).length ? Math.max(2, i) : i];
 }
 
+/* ——— مقدار الحفظ الجديد ——— */
+/* مدى الحفظ الجديد في سجل واحد، كأزواج معرّفات آيات [من، إلى] */
+function newRange(e) {
+  if (!e.surah || isAway(e)) return []; const a = e.surah, b = e.surah2 || a, z = gid(b, Math.min(e.to, SA[b - 1]));
+  return a === b ? [[gid(a, e.from), z]] : [[gid(a, e.from), SO[a]], [gid(b, 1), z], ...(Math.abs(a - b) > 1 ? [[SO[Math.min(a, b)] + 1, SO[Math.max(a, b) - 1]]] : [])];
+}
+/* ما بقي من A بعد حذف B */
+const minus = (A, B) => B.reduce((L, [x, y]) => L.flatMap(([a, b]) => y < a || x > b ? [[a, b]] : [[a, x - 1], [y + 1, b]].filter(([p, q]) => p <= q)), A);
+/* صفحات كل سجل وآياته من الحفظ الجديد. المقطع الذي قُيّم «يعاد» يُحسب مرة واحدة: ما سُمّع منه ثانيةً يُحسب في الإعادة لا في السجل الأول،
+   وما لم يُعد منه يبقى محسوباً فيه. rs: سجلات طالب أو أكثر، والناتج دالة تأخذ أي سجل منها وتعيد { pg, ay } */
+export function newWork(rs) {
+  const by = {}, cut = new Map(), all = e => ({ pg: spg(e.surah, e.from, e.surah2 || e.surah, e.to), ay: cnt(e.surah, e.from, e.surah2 || e.surah, e.to) });
+  rs.forEach(e => { if (e.surah && !isAway(e)) (by[e.sid] = by[e.sid] || []).push(e); });
+  Object.values(by).forEach(L => L.forEach(e => {
+    if (gvNew(e) !== 1) return; const R = newRange(e), left = minus(R, L.filter(x => x.date > e.date).flatMap(newRange)), n = A => A.reduce((t, [a, b]) => t + b - a + 1, 0);
+    if (n(left) < n(R)) cut.set(e, { pg: left.reduce((t, [a, b]) => t + gseg(a, b), 0), ay: n(left) });
+  }));
+  return e => cut.get(e) || (e.surah && !isAway(e) ? all(e) : { pg: 0, ay: 0 });
+}
+
 /* ——— إحصاءات الطالب ——— */
 export function wkStats(rs, now = today()) {
   if (!rs.length) return null;
-  const W = {}, nw = k => ({ k, pres: 0, abs: 0, hz: 0, pg: 0, ay: 0, rev: 0, G: gEmpty() });
+  const W = {}, work = newWork(rs), nw = k => ({ k, pres: 0, abs: 0, hz: 0, pg: 0, ay: 0, rev: 0, G: gEmpty() });
   rs.forEach(e => {
     const k = weekStart(e.date), w = W[k] = W[k] || nw(k);
     if (isAway(e)) { w.abs++; return; }
     if (e.att === "حاضر" || REM(e.att)) w.pres++;
-    if (e.surah) { const b = e.surah2 || e.surah; w.pg += spg(e.surah, e.from, b, e.to); w.ay += cnt(e.surah, e.from, b, e.to); w.hz++; }
+    if (e.surah) { const n = work(e); w.pg += n.pg; w.ay += n.ay; w.hz++; }
     if (e.rFrom || (e.juzs && e.juzs.length)) w.rev++;
     gAdd(w.G, e);
   });
@@ -245,11 +265,11 @@ export function exStats(rs) {
 /* كل ما يُعرض عن الطالب من سجلاته (rs بأي ترتيب) */
 export function profile(s, recs) {
   const rs = [...recs].sort((a, b) => a.date < b.date ? 1 : -1), G = gOf(rs);
-  let pg = 0, pres = 0, abs = 0, exc = 0, none = 0;
+  const work = newWork(rs); let pg = 0, pres = 0, abs = 0, exc = 0, none = 0;
   rs.forEach(e => {
     if (e.att === "حاضر" || REM(e.att)) { pres++; if (REM(e.att)) exc++; if (!hasWork(e)) none++; }
     if (e.att === "غائب") abs++;
-    if (e.surah && !isAway(e)) pg += spg(e.surah, e.from, e.surah2 || e.surah, e.to);
+    pg += work(e).pg;
   });
   return { ...s, rs, G, avg: wAvg(G, true), nr: gN(G), gn: G.nw, gr: G.rv, pg: r1(pg), pres, abs, exc, none, cv: cov(s, rs), wk: wkStats(rs), xs: exStats(rs) };
 }
@@ -258,12 +278,7 @@ export function profile(s, recs) {
 /* المدى الذي سُمع في سجل واحد، كأزواج معرّفات آيات [من، إلى] */
 export function heard(e) {
   if (isAway(e)) return [];
-  const out = [], sur = (a, b) => { const x = Math.min(a, b), y = Math.max(a, b); out.push([SO[x - 1] + 1, SO[y]]); };
-  if (e.surah) {
-    const a = e.surah, b = e.surah2 || a;
-    if (a === b) out.push([gid(a, e.from), gid(a, Math.min(e.to, SA[a - 1]))]);
-    else { out.push([gid(a, e.from), SO[a]], [gid(b, 1), gid(b, Math.min(e.to, SA[b - 1]))]); if (Math.abs(a - b) > 1) sur(Math.min(a, b) + 1, Math.max(a, b) - 1); }
-  }
+  const out = newRange(e), sur = (a, b) => { const x = Math.min(a, b), y = Math.max(a, b); out.push([SO[x - 1] + 1, SO[y]]); };
   if (e.rFrom) sur(e.rFrom, e.rTo || e.rFrom);
   [...(e.juzs || []), ...exL(e).map(x => x.j)].forEach(j => sur(...(j > 100 ? lvlRange(j - 100) : juzRange(j))));
   return out;

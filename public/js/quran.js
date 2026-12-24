@@ -40,6 +40,8 @@ export const juzPages = j => [j === 1 ? 1 : (j - 1) * 20 + 2, j === 30 ? 604 : j
 
 /* صفحات مقطع داخل سورة واحدة */
 export const seg = (s, x, y) => CW[SO[s - 1] + y] - CW[SO[s - 1] + x - 1];
+/* صفحات الآيات المتصلة من المعرّف a إلى b */
+export const gseg = (a, b) => CW[b] - CW[a - 1];
 /* عدد الآيات من (a:x) إلى (b:y). إذا كانت b قبل a في المصحف (الحفظ من الناس) فكل سورة تُقرأ من أولها */
 export const cnt = (a, x, b, y) => {
   if (a === b) return y - x + 1;

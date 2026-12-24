@@ -3,8 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import crypto from "node:crypto";
-import { SA, SN, PS, gid, pageOf, spg } from "../public/js/quran.js";
-import { deriveLast, baseDate, mkDraft, checkDraft, toRec, suggestGrade, redoPages, redoT, mkT, markLines, mushafMap, memRuns, stale, suggestReview, stumbles, juzFill, absStreak, cov, summary, parentMsg, recCols } from "../public/js/records.js";
+import { SA, SN, PS, gid, pageOf, spg, r1 } from "../public/js/quran.js";
+import { deriveLast, baseDate, mkDraft, checkDraft, toRec, suggestGrade, redoPages, redoT, mkT, markLines, newWork, wkStats, profile, mushafMap, memRuns, stale, suggestReview, stumbles, juzFill, absStreak, cov, summary, parentMsg, recCols } from "../public/js/records.js";
 import { planTrack, planToday, planNow, planStatus, planDefaults, jzT, jzG } from "../public/js/planner.js";
 import { addD, today, agoT, nT, stT, stG, pgT, pgG, ayT, snap, isCls, hijri, weekStart } from "../public/js/dates.js";
 import { randomStudent } from "./helpers.mjs";
@@ -85,6 +85,19 @@ test("a passage graded «يعاد» comes back next session, and the parent sees
   assert.deepEqual(markLines(e), ["المرسلات: فتح في الآيتين 14 و16، تنبيه في الآية 13"], "خارج المقدار لا يُذكر");
   const m = parentMsg({ name: "عمر" }, e, "أ. سالم"); assert.match(m, /التالي: إعادة المرسلات 13–41/); assert.match(m, /فتح في الآيتين 14 و16/);
   assert.doesNotMatch(parentMsg({ name: "عمر" }, hifz(T, 67, 1, 5), "أ. سالم"), /مواضع/);
+});
+test("a passage graded «يعاد» and recited again counts once, on the later day", () => {
+  const w1 = addD(T, -14), w2 = addD(T, -7), P = (d, a, b, g, x = {}) => ({ ...hifz(d, 77, a, b), gNew: g, ...x }), ay = rs => { const w = newWork(rs); return rs.map(e => w(e).ay); }, near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, a + " ≠ " + b);
+  const one = [P(w1, 13, 41, "يعاد")], two = [...one, P(w2, 13, 41, "جيد")], pg = spg(77, 13, 77, 41);
+  assert.deepEqual(ay(one), [29], "لم يُعد بعد"); assert.deepEqual(ay(two), [0, 29]); assert.deepEqual(ay([...two].reverse()), [29, 0], "الترتيب لا يؤثر");
+  const k = wkStats(two, T); near(k.pg, pg); assert.deepEqual(k.L.map(w => [w.ay, w.hz]), [[0, 1], [29, 1]], "الحصتان باقيتان"); near(k.L[0].pg, 0); near(k.L[1].pg, pg); assert.equal(profile({ id: "s", last: {} }, two).pg, r1(pg));
+  assert.deepEqual(ay([P(addD(T, -5), 13, 41, "يعاد"), P(addD(T, -4), 13, 41, "يعاد"), P(addD(T, -3), 13, 41, "ممتاز")]), [0, 0, 29], "رسب مرتين ثم نجح");
+  const part = [P(w1, 13, 41, "يعاد"), P(w2, 13, 25, "جيد")]; assert.deepEqual(ay(part), [16, 13], "أُعيد نصفه"); near(newWork(part)(part[0]).pg, spg(77, 26, 77, 41));
+  assert.deepEqual(ay([...part, P(addD(T, -1), 26, 45, "جيد")]), [0, 13, 20]);
+  assert.deepEqual(ay([P(w1, 13, 41, "يعاد"), P(w2, 42, 50, "جيد")]), [29, 9], "تجاوزه المعلم دون إعادة"); assert.deepEqual(ay([P(w1, 13, 41, "جيد"), P(w2, 13, 41, "جيد")]), [29, 29], "ليس إعادة لمقطع رسب فيه");
+  assert.deepEqual(ay([P(w1, 13, 41, "يعاد", { sid: "a" }), P(w2, 13, 41, "جيد", { sid: "b" })]), [29, 29], "طالبان"); assert.deepEqual(ay([P(w1, 13, 41, "يعاد"), { ...P(w2, 13, 41, "جيد"), att: "غائب" }]), [29, 0]);
+  const long = { surah: 80, from: 40, surah2: 78, to: 5, gNew: "يعاد" }, L = [{ ...hifz(w1, 80, 40, 42), ...long }, { ...hifz(w2, 80, 40, 42), ...long, gNew: "جيد" }]; assert.deepEqual(ay(L), [0, 3 + 46 + 5], "من عبس إلى النبأ"); near(newWork(L)(L[1]).pg, spg(80, 40, 78, 5));
+  assert.deepEqual(ay([L[0], hifz(w2, 79, 1, 46)]), [8, 46], "أُعيدت السورة الوسطى وحدها");
 });
 test("mushaf map knows what is memorised and when it was last heard", () => {
   const s = { dir: "down", last: { surah: 78, to: 40, size: 5 } }, rs = [hifz(addD(T, -60), 78, 1, 40), rec(addD(T, -2), { rFrom: 112, rTo: 114, gRev: "ممتاز" })], m = mushafMap(s, rs, T);

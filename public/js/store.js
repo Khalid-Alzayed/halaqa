@@ -1,8 +1,9 @@
 // طبقة البيانات: الاتصال بالخادم، النسخة المحلية، وصندوق الصادر الذي يحفظ التسجيل بلا اتصال ثم يرسله
 import { today, snap, addD, stT, nT } from "./dates.js";
-import { deriveLast, WT, WT0 } from "./records.js";
+import { deriveLast, newWork, gvNew, WT, WT0 } from "./records.js";
 
-const TK = "halaqa-token", PREF = "halaqa", HIST = 45;
+const TK = "halaqa-token", PREF = "halaqa";
+export const HIST = 45;               /* أيام السجل المحفوظة دائماً في S.hist */
 const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch (e) { return false; } } };
 export { LS };
 const J = s => { try { return JSON.parse(s); } catch (e) { return null; } };
@@ -158,6 +159,13 @@ export async function recsOf(sid, fresh) {
   catch (e) { if (!e.net) throw e; rs = Object.values(S.hist).map(d => d[sid]).filter(Boolean); }
   S.box.filter(x => x.sid === sid).forEach(x => { rs = rs.filter(e => e.date !== x.date); if (x.rec) rs.push(x.rec); });
   rs.sort((a, b) => a.date < b.date ? 1 : -1); full.set(sid, { rs, at: Date.now() }); return rs;
+}
+
+/* مقدار الحفظ في سجلات فترة تنتهي في to. مقطع «يعاد» في آخرها قد يكون أُعيد بعدها، فنقرأ ما بعدها لصاحبه حتى لا يُحسب مرتين */
+export async function workOf(rs, to) {
+  const w = newWork(rs), ids = to < today() ? [...new Set(rs.filter(e => gvNew(e) === 1 && w(e).pg > 0).map(e => e.sid))] : [];
+  const more = (await Promise.all(ids.map(id => recsOf(id).catch(() => [])))).flat().filter(e => e.date > to);
+  return more.length ? newWork([...rs, ...more]) : w;
 }
 
 /* كل الطلاب في كل الحلقات مع سجلاتهم، للدليل. تُحفظ دقيقتين في الذاكرة */
