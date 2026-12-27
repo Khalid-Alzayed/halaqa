@@ -1,7 +1,7 @@
 // محرّك خطة الحفظ: يحفظ الطالب كل يوم (عدا أيام المراجعة/الراحة)، ويُسمّع ما حفظه منذ الحصة السابقة في كل حصة.
 // الوحدة: صفحات مصحف المدينة (604). الهوامش: بعد كل جزء، وبعد كل مستوى (المستويات نفسها في التطبيق). دوال خالصة بلا DOM
 import { SN, SA, LN, PARTS, AYAT, gid, sa, seqOf, r1, clamp } from "./quran.js";
-import { addD, dow, fmt, weekStart, today, dyT, nT, wkG, pgT } from "./dates.js";
+import { addD, dow, fmt, weekStart, today, dyT, nT, wkG, pgT, pgG } from "./dates.js";
 import { reach, GR } from "./records.js";
 
 const N = AYAT;
@@ -131,6 +131,8 @@ export function planTrack(s, at) {
   return { done: f(act), exp: f(exp), end: r.end, goal: sa(S.seq[r.gI - 1]), from: sa(S.seq[r.p0]), pages: len };
 }
 export const stShort = { on: "على الخطة", behind: "متأخر", ahead: "متقدم", done: "أتمّ", wait: "خطة" };
+/* الحالة بالكلام لولي الأمر */
+export const planSay = st => !st || st.k === "wait" ? "" : st.k === "on" ? "يسير عليها" : st.k === "done" ? "أتمّها" : (st.k === "ahead" ? "متقدم عليها بمقدار " : "متأخر عنها بمقدار ") + pgG(Math.abs(st.d));
 /* للتسجيل اليومي: المطلوب في هذا اليوم، والحالة قبل تسميعه (أو بعده إن سُجّل) */
 export function planToday(s, date, rec) {
   const pl = s && s.plan; if (!pl || !pl.start) return null; const x = runFor(pl); if (!x) return null;

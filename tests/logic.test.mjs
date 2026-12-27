@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import crypto from "node:crypto";
 import { SA, SN, PS, gid, pageOf, spg, r1 } from "../public/js/quran.js";
-import { deriveLast, baseDate, mkDraft, checkDraft, toRec, suggestGrade, redoPages, redoT, mkT, markLines, newWork, wkStats, profile, mushafMap, memRuns, stale, suggestReview, stumbles, juzFill, absStreak, cov, summary, parentMsg, recCols } from "../public/js/records.js";
-import { planTrack, planToday, planNow, planStatus, planDefaults, jzT, jzG } from "../public/js/planner.js";
+import { deriveLast, baseDate, mkDraft, checkDraft, toRec, suggestGrade, redoPages, redoT, mkT, markLines, newWork, wkStats, profile, mushafMap, memRuns, stale, suggestReview, stumbles, juzFill, absStreak, cov, summary, parentMsg, periodMsg, perNew, perAdd, attT, spanT, recCols } from "../public/js/records.js";
+import { planTrack, planToday, planNow, planStatus, planSay, planDefaults, jzT, jzG } from "../public/js/planner.js";
 import { addD, today, agoT, nT, stT, stG, pgT, pgG, ayT, snap, isCls, hijri, weekStart } from "../public/js/dates.js";
 import { randomStudent } from "./helpers.mjs";
 
@@ -98,6 +98,24 @@ test("a passage graded «يعاد» and recited again counts once, on the later 
   assert.deepEqual(ay([P(w1, 13, 41, "يعاد", { sid: "a" }), P(w2, 13, 41, "جيد", { sid: "b" })]), [29, 29], "طالبان"); assert.deepEqual(ay([P(w1, 13, 41, "يعاد"), { ...P(w2, 13, 41, "جيد"), att: "غائب" }]), [29, 0]);
   const long = { surah: 80, from: 40, surah2: 78, to: 5, gNew: "يعاد" }, L = [{ ...hifz(w1, 80, 40, 42), ...long }, { ...hifz(w2, 80, 40, 42), ...long, gNew: "جيد" }]; assert.deepEqual(ay(L), [0, 3 + 46 + 5], "من عبس إلى النبأ"); near(newWork(L)(L[1]).pg, spg(80, 40, 78, 5));
   assert.deepEqual(ay([L[0], hifz(w2, 79, 1, 46)]), [8, 46], "أُعيدت السورة الوسطى وحدها");
+});
+const period = (rs, x = {}) => { const w = newWork(rs), p = rs.reduce((p, e) => perAdd(p, e, w), perNew()); return { p, m: periodMsg({ name: "عمر" }, rs, p, { title: "التقرير الأسبوعي", label: "20 ديسمبر – 23 ديسمبر", hij: "11 رجب – 14 رجب", ...x }, "أ. سالم") }; };
+test("a week, a month or a term in one message to the parent", () => {
+  const a = "2026-12-20", b = "2026-12-22", c = "2026-12-23", W = [{ ...hifz(a, 77, 1, 20), gNew: "ممتاز", rFrom: 78, rTo: 79, gRev: "جيد", mk: [[77, 14, 1, 1], [77, 2, 1, 2]] }, rec(b, { att: "غائب" }), { ...hifz(c, 77, 21, 50), gNew: "جيد", note: "أحسن", mk: [[77, 30, 2, 2]], ex: [{ j: 30, sc: 90, ok: true }] }], { p, m } = period(W, { now: W[2], pages: 24.5, plan: "يسير عليها" });
+  assert.match(m, /^السلام عليكم.*\nالتقرير الأسبوعي للطالب عمر\n20 ديسمبر – 23 ديسمبر \(11 رجب – 14 رجب\)\n/); assert.match(m, /الحضور: حضر 2 من 3 حصص\n• أيام الغياب: الثلاثاء، 22 ديسمبر/);
+  assert.ok(m.includes(`الحفظ الجديد: المرسلات 1–50، ${pgT(spg(77, 1, 77, 50))} — جيد جداً (4 من 5)`), m); assert.match(m, /المراجعة: النبأ–النازعات — جيد \(3 من 5\)/); assert.match(m, /اختبار .*: 90\/100 ناجح/); assert.match(m, /خطة الحفظ: يسير عليها\n• مجموع ما يحفظه الآن: 24\.5 صفحة/);
+  assert.match(m, /المرسلات: فتح في الآية 14، تنبيه في الآيتين 2 و30/); assert.match(m, /التالي: من الإنسان آية 1/); assert.match(m, /الأربعاء، 23 ديسمبر: أحسن/); assert.doesNotMatch(m, /undefined|NaN|حتى/); assert.equal(p.G.ex.length, 1);
+  const l = period(W, { title: "التقرير الشهري", long: true, till: c }).m; assert.match(l, /، حتى الأربعاء، 23 ديسمبر\n/); assert.match(l, /المراجعة: مراجعة واحدة — جيد/); assert.doesNotMatch(l, /التالي|خطة|مجموع/, "ما لم يُعطَ لا يُذكر");
+});
+test("period message: absent all week, a repeated passage, and only the worst ayat when there are many", () => {
+  const gone = period([rec("2026-12-20", { att: "غائب" }), rec("2026-12-22", { att: "غائب" })]).m; assert.match(gone, /الحضور: غاب عن حصتين\n\nحلقة/);
+  const x = { ...hifz("2026-12-20", 77, 13, 41), gNew: "يعاد" }, R = period([x, { ...hifz("2026-12-22", 77, 13, 41), gNew: "جيد" }]); assert.ok(Math.abs(R.p.pg - spg(77, 13, 77, 41)) < 1e-9, "يُحسب مرة واحدة"); assert.match(R.m, /الحفظ الجديد: المرسلات 13–41/);
+  assert.match(period([x], { now: x }).m, /التالي: إعادة المرسلات 13–41/);
+  const mk = Array.from({ length: 30 }, (_, i) => [77, i + 1, 1, i < 3 ? 1 : 2]), many = [{ ...hifz("2026-12-01", 77, 1, 50), mk }, { ...hifz("2026-12-02", 77, 1, 50), mk: [[77, 29, 1, 2], [77, 3, 1, 2]] }], y = period(many, { long: true }).m;
+  assert.match(y, /أكثر المواضع حاجة إلى المراجعة:\n   - المرسلات: فتح في الآيات 1 و2 و3، تنبيه في الآيات .*29/); assert.equal(y.match(/المرسلات: (.*)/g).pop().match(/\d+/g).length, 12); assert.doesNotMatch(y, /فتح.*3.*تنبيه في الآيات 3/);
+  assert.deepEqual([[1, 0], [2, 0], [3, 0], [1, 1], [9, 2]].map(([pres, abs]) => attT({ pres, abs })), ["حضر حصة واحدة", "حضر الحصتين", "حضر كل الحصص (3)", "حضر 1 من حصتين", "حضر 9 من 11 حصة"]);
+  assert.equal(spanT([hifz(T, 78, 21, 30), hifz(T, 78, 1, 20)]), "النبأ 1–30"); assert.equal(spanT([hifz(T, 78, 21, 40), hifz(T, 77, 1, 9)]), "النبأ 21 – المرسلات 9"); assert.equal(spanT([rec(T, {})]), "");
+  assert.deepEqual([null, { k: "wait" }, { k: "on" }, { k: "behind", d: -3 }, { k: "ahead", d: 2 }, { k: "done" }].map(planSay), ["", "", "يسير عليها", "متأخر عنها بمقدار 3 صفحات", "متقدم عليها بمقدار صفحتين", "أتمّها"]);
 });
 test("mushaf map knows what is memorised and when it was last heard", () => {
   const s = { dir: "down", last: { surah: 78, to: 40, size: 5 } }, rs = [hifz(addD(T, -60), 78, 1, 40), rec(addD(T, -2), { rFrom: 112, rTo: 114, gRev: "ممتاز" })], m = mushafMap(s, rs, T);

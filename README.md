@@ -31,6 +31,7 @@ Open the app and choose «جرّب التطبيق ببيانات تجريبية�
 | `public/js/circle.js`, `rosette.js` | The home screen: a row for each student, the rosette with a petal for each of them, whose turn it is, quick absence. One page on phones; from 1000px wide an open book, with the names on the right page and the day and the turn on the left |
 | `public/js/session.js`, `mushaf.js` | Recording a student, and the mushaf with word marking. On computers they are the left and the right page of the book |
 | `public/js/students.js`, `reports.js`, `plan.js`, `manage.js` | Directory and student page, reports, plans, management |
+| `public/js/share.js` | The message to a parent: a card, pictures of the marked mushaf pages, and the text. For one session, or for the week, the month or the term from the reports page. It is always sent by hand, one parent at a time |
 | `public/js/store.js` | Data: the server, the copy on the device, and the outbox that keeps recordings until the connection is back |
 | `public/js/records.js`, `planner.js`, `quran.js`, `dates.js` | All the calculations, with no screen code. The Worker uses `records.js` too |
 | `public/sw.js` | Opens the app without a connection. Add every new file under `public/js`, `css`, `fonts` or `data` to its list (a test checks this) |

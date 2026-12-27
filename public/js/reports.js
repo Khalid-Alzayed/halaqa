@@ -1,11 +1,12 @@
-// التقارير: ملخص الفترة بالكلام والأرقام، ومن يحتاج متابعة، وخريطة الحضور، والجدول الكامل وملف Excel
-import { esc, ic, segBtn, toast, fnSafe, DESK } from "./ui.js";
-import { S, coll, recsOf, workOf } from "./store.js";
+// التقارير: ملخص الفترة بالكلام والأرقام، وإرسالها لأولياء الأمور، ومن يحتاج متابعة، وخريطة الحضور، والجدول الكامل وملف Excel
+import { esc, ic, segBtn, sheet, toast, fnSafe, DESK } from "./ui.js";
+import { S, LS, HIST, coll, recsOf, workOf } from "./store.js";
 import { SN, LN, pn, r1 } from "./quran.js";
 import { fmt, hijri, today, addD, weekStart, CLS, snap, mAdd, mEnd, mName, nT, stG, pgT, pgG } from "./dates.js";
-import { isAway, REM, hasWork, exT, gAdd, gEmpty, gN, mean, avgTxt, wAvg, wTxt, gLabel, summary, dayGrade, absStreak, exL, recCols } from "./records.js";
-import { planStatus, planNow } from "./planner.js";
+import { isAway, exT, gN, gEmpty, gAdd, mean, avgTxt, wAvg, wTxt, gLabel, summary, dayGrade, absStreak, exL, recCols, perNew, perAdd, attT } from "./records.js";
+import { planStatus, planNow, planSay } from "./planner.js";
 import { saveBook, REC_HEAD, RC } from "./excel.js";
+import { shareStudent, shareReport } from "./share.js";
 
 const KN = { day: "اليومي", week: "الأسبوعي", month: "الشهري", term: "الفصلي" }, PREV = { day: "الحصة السابقة", week: "الأسبوع السابق", month: "الشهر السابق" };
 let kind = "week", day = null, wk = null, mon = null, tF = null, tT = null, tok = 0, rep = null, err = "", cell = null, more = false;
@@ -16,6 +17,8 @@ function range(k = 0) {
   if (kind === "month") { const m = mAdd(mon, k); return { a: m + "-01", b: mEnd(m), label: mName(m), tag: m }; }
   let [f, t] = tF > tT ? [tT, tF] : [tF, tT]; return { a: f + "-01", b: mEnd(t), label: mName(f) + " – " + mName(t), tag: f + "_" + t };
 }
+/* الفترة نفسها بالهجري */
+const hij = R => kind === "day" ? hijri(R.a) : kind === "week" ? hijri(R.a, { day: "numeric", month: "long" }) + " – " + hijri(R.b, { day: "numeric", month: "long" }) : hijri(R.a, { month: "long" }) + " – " + hijri(R.b, { month: "long", year: "numeric" });
 /* أرقام فترة واحدة */
 const totals = (recs, work) => {
   const here = recs.filter(e => !isAway(e)), G = gEmpty(); let pg = 0, rv = 0; const ex = [];
@@ -39,13 +42,8 @@ async function build() {
   if (me !== tok) return;
   const per = {}, det = [], days = [...new Set(cur.map(e => e.date))].sort(), grid = {};
   cur.forEach(e => {
-    const s = S.stu(e.sid) || names[e.sid] || {}, p = per[e.sid] = per[e.sid] || { id: e.sid, name: s.name || e.name, num: s.num || "", mode: e.mode, pres: 0, none: 0, abs: 0, exc: 0, pg: 0, first: "", last: "", rev: 0, tests: [], G: gEmpty(), lvl: 0, ex: [] };
-    (grid[e.sid] = grid[e.sid] || {})[e.date] = e; p.mode = e.mode;
-    if (e.att === "حاضر" || REM(e.att)) { p.pres++; if (REM(e.att)) p.exc++; if (!hasWork(e)) p.none++; } if (e.att === "غائب") p.abs++; p.ex.push(...exL(e));
-    if (!isAway(e)) {
-      if (e.mode === "hifz" && e.surah) { p.pg += work(e).pg; if (!p.first) p.first = `${SN[e.surah - 1]} ${e.from}`; p.last = `${SN[(e.surah2 || e.surah) - 1]} ${e.to}`; }
-      if (e.juz) p.juz = e.juz; if (e.lvl) p.lvl = e.lvl; if (e.rFrom) p.rev++; if (e.juzs) p.tests.push(...e.juzs); gAdd(p.G, e);
-    }
+    const s = S.stu(e.sid) || names[e.sid] || {}, p = per[e.sid] = per[e.sid] || { id: e.sid, name: s.name || e.name, num: s.num || "", ...perNew() };
+    (grid[e.sid] = grid[e.sid] || {})[e.date] = e; perAdd(p, e, work);
     det.push([e.date, fmt(e.date, { weekday: "long" }), p.num, p.name, S.teachers[e.hid]?.name || "", ...recCols(e)]);
   });
   const order = [...S.students.map(s => s.id), ...Object.keys(per).filter(id => !mine.has(id))];
@@ -113,18 +111,38 @@ export const reports = {
     return `<div class="wrap"><header class="vh"><h1>التقارير</h1><p>حلقة ${esc(S.tName(S.hid))}</p><button type="button" class="btn ghost sm" data-act="xls"${rep && rep.rows.length ? "" : " disabled"}>${ic("file")}Excel</button></header>
       ${segBtn("kind", [["day", "يومي"], ["week", "أسبوعي"], ["month", "شهري"], ["term", "فصلي"]], kind)}
       ${kind === "term" ? `<div class="g2"><label class="fld"><span class="lbl">من شهر</span><select id="tF">${o(tF)}</select></label><label class="fld"><span class="lbl">إلى شهر</span><select id="tT">${o(tT)}</select></label></div>`
-        : `<div class="pnav"><button type="button" class="ib" data-act="step" data-v="-1" aria-label="السابق">${ic("right")}</button><div><b>${esc(R.label)}</b><small>${esc(kind === "day" ? hijri(R.a) : kind === "week" ? hijri(R.a, { day: "numeric", month: "long" }) + " – " + hijri(R.b, { day: "numeric", month: "long" }) : hijri(R.a, { month: "long" }) + " – " + hijri(R.b, { month: "long", year: "numeric" }))}</small></div><button type="button" class="ib" data-act="step" data-v="1" aria-label="التالي">${ic("left")}</button></div>`}
+        : `<div class="pnav"><button type="button" class="ib" data-act="step" data-v="-1" aria-label="السابق">${ic("right")}</button><div><b>${esc(R.label)}</b><small>${esc(hij(R))}</small></div><button type="button" class="ib" data-act="step" data-v="1" aria-label="التالي">${ic("left")}</button></div>`}
+      ${rep && rep.days.length && S.students.length ? `<button type="button" class="btn send" data-act="send">${ic("share")}إرسال لأولياء الأمور</button>` : ""}
       ${err ? `<div class="empty"><b>${err}</b><button type="button" class="btn ghost" data-act="retry">أعد المحاولة</button></div>` : !rep ? '<div class="load"><i></i><i style="height:180px"></i><i style="height:260px"></i></div>' : `<div class="cards rep">${body()}</div>`}</div>`;
   },
   click(e, act, b) {
     if (act === "kind") { kind = b.dataset.v; return build(); }
     if (act === "step") { const n = +b.dataset.v; if (kind === "day") day = snap(addD(day, n), n); if (kind === "week") wk = addD(wk, 7 * n); if (kind === "month") mon = mAdd(mon, n); return build(); }
     if (act === "cell") { cell = cell && cell[0] === b.dataset.s && cell[1] === b.dataset.v ? null : [b.dataset.s, b.dataset.v]; return reports.repaint(); }
-    if (act === "more") { more = true; return reports.repaint(); } if (act === "retry") return build(); if (act === "xls") return book();
+    if (act === "more") { more = true; return reports.repaint(); } if (act === "retry") return build(); if (act === "xls") return book(); if (act === "send") return sendList();
   },
   change(e) { if (e.target.id === "tF") tF = e.target.value; else if (e.target.id === "tT") tT = e.target.value; else return; build(); },
   repaint() {},
 };
+/* ——— الإرسال لأولياء الأمور: قائمة بالطلاب، ولكل واحد رسالته ———
+   ما شاركه المعلم يُعلَّم في القائمة، ويبقى معلّماً على هذا الجهاز لو أُغلق التطبيق عند الانتقال إلى واتساب. وتعود العلامة فارغة إن سُجّل للطالب شيء بعدها */
+const SENT = "halaqa-shared"; let sent = null;
+function sendList() {
+  const { R, kind, per, grid, plans, days, off } = rep, title = "التقرير " + KN[kind], key = [rep.hid, kind, R.tag].join("|"), last = days[days.length - 1];
+  if (off && R.a < addD(today(), -HIST)) return toast("لا يوجد اتصال، وهذه الفترة أقدم من المحفوظ في جهازك. أعد فتح التقارير بعد عودة الاتصال", [], 5000);
+  if (!sent) try { sent = (!S.demo && JSON.parse(LS.get(SENT))) || {}; } catch (e) { sent = {}; }
+  const recs = id => Object.values(grid[id] || {}).sort((a, b) => a.date < b.date ? -1 : 1), stamp = id => recs(id).reduce((m, e) => Math.max(m, e.t || 0), 0) + "." + recs(id).length;
+  const did = id => (sent[key] || {})[id] === stamp(id), L = S.students, has = L.filter(s => per[s.id]), till = openEnd() ? last : "";
+  const line = s => { const p = per[s.id], e = kind === "day" && grid[s.id]?.[R.a]; return !p ? "لم يُسجّل له شيء" : e ? summary(e) : [attT(p), r1(p.pg) ? pgT(p.pg) : "", wAvg(p.G) ? gLabel(wAvg(p.G)) : ""].filter(Boolean).join(" · "); };
+  const html = () => { const n = has.filter(s => did(s.id)).length; return `<p class="mute">${esc(R.label)}${kind === "day" ? "" : till ? `. الفترة لم تنتهِ بعد، فالتقرير حتى ${esc(fmt(till))}.` : ""}</p><p class="s-n" role="status">${n ? n === has.length ? "شاركت تقارير الجميع" : `شاركت ${n} من ${has.length}` : "اضغط «إرسال» أمام كل طالب، ثم اختر ولي أمره في واتساب."}</p>
+    <ul class="sendl">${L.map(s => `<li data-k="s${esc(s.id)}"><span><b>${esc(s.name)}</b><small>${esc(line(s))}</small></span>${!per[s.id] ? "" : `${did(s.id) ? `<em>${ic("check")}شاركته</em>` : ""}<button type="button" class="btn sm${did(s.id) ? " ghost" : ""}" data-s="${esc(s.id)}" aria-label="${did(s.id) ? "إرسال مرة أخرى" : "إرسال"} تقرير ${esc(s.name)}">إرسال</button>`}</li>`).join("")}</ul>`; };
+  const sh = sheet({ title: title + " لأولياء الأمور", cls: "sending", html: html(), onClick: e => {
+    const id = e.target.closest("[data-s]")?.dataset.s; if (!id) return;
+    const done = () => { const { [key]: was = {}, ...rest } = sent; sent = Object.fromEntries([...Object.entries(rest).slice(-11), [key, { ...was, [id]: stamp(id) }]]); if (!S.demo) LS.set(SENT, JSON.stringify(sent)); sh.set(html()); };
+    if (kind === "day") return shareStudent(id, R.a, done);
+    shareReport(id, { title, label: R.label, hij: hij(R), tag: KN[kind].replace("ال", "") + "-" + R.tag, till, long: kind !== "week", plan: planSay(plans[id]), rs: recs(id), p: per[id] }, done);
+  } });
+}
 function book() {
   if (!rep) return toast("انتظر حتى يجهز التقرير"); const { R, head, rows, det, days } = rep, h = S.tName(S.hid);
   return saveBook([["الملخص", [["حلقة " + h], ["التقرير " + KN[rep.kind] + ": " + R.label + " (" + R.a + (R.a !== R.b ? " إلى " + R.b : "") + ")"], ["أيام مسجلة: " + days.length], head, ...rows], [7, 22, 16, 7, 14, 7, 8, 10, 16, 16, 12, 18, 30, 12, 14, 14, 14, 22], [{ s: { r: 0, c: 0 }, e: { r: 0, c: 5 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: 5 } }]],
