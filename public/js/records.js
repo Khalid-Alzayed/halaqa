@@ -1,6 +1,6 @@
 // منطق السجلات: التقييم والمتوسطات والاختبارات والإحصاءات. دوال خالصة بلا DOM ولا شبكة
 import { SN, SA, SO, LN, PARTS, AYAT, PS, pn, cnt, spg, seg, gseg, gid, seqOf, r1, juzRange, lvlRange, nextAfter, clamp, juzOfPage, pageOf } from "./quran.js";
-import { fmt, addD, weekStart, dayNo, today, snap, hijri, nT } from "./dates.js";
+import { fmt, addD, weekStart, dayNo, today, snap, hijri, nT, pgT } from "./dates.js";
 
 export const ATT = ["حاضر", "عن بعد", "غائب"], AWAY = ["غائب"];
 // "عن بعد" يُعامل كالحضور (يُسجّل له إنجاز ويُحسب حاضراً). "مستأذن" قيمة قديمة تُعامل كـ "عن بعد"
@@ -229,6 +229,19 @@ export function newWork(rs) {
   return e => cut.get(e) || (e.surah && !isAway(e) ? all(e) : { pg: 0, ay: 0 });
 }
 
+/* ——— مجموع طالب في فترة: صفّه في التقرير، ومنه رسالة ولي الأمر ——— */
+export const perNew = () => ({ pres: 0, none: 0, abs: 0, exc: 0, pg: 0, first: "", last: "", rev: 0, tests: [], G: gEmpty(), lvl: 0, ex: [] });
+/* يضاف كل سجل بترتيب التاريخ. work من newWork */
+export function perAdd(p, e, work) {
+  p.mode = e.mode;
+  if (e.att === "حاضر" || REM(e.att)) { p.pres++; if (REM(e.att)) p.exc++; if (!hasWork(e)) p.none++; } if (e.att === "غائب") p.abs++; p.ex.push(...exL(e));
+  if (!isAway(e)) {
+    if (e.mode === "hifz" && e.surah) { p.pg += work(e).pg; if (!p.first) p.first = `${SN[e.surah - 1]} ${e.from}`; p.last = `${SN[(e.surah2 || e.surah) - 1]} ${e.to}`; }
+    if (e.juz) p.juz = e.juz; if (e.lvl) p.lvl = e.lvl; if (e.rFrom) p.rev++; if (e.juzs) p.tests.push(...e.juzs); gAdd(p.G, e);
+  }
+  return p;
+}
+
 /* ——— إحصاءات الطالب ——— */
 export function wkStats(rs, now = today()) {
   if (!rs.length) return null;
@@ -338,11 +351,21 @@ export function absStreak(rs) { let n = 0; for (const e of [...rs].sort((a, b) =
 /* علامات السجل داخل ما سُمّع فيه */
 export const recMarks = e => { const R = heard(e); return (e.mk || []).filter(m => { const g = gid(m[0], m[1]); return R.some(([a, b]) => g >= a && g <= b); }); };
 /* مواضع المراجعة لولي الأمر، سطر لكل سورة: «المرسلات: فتح في 14 و16، تنبيه في 13» */
-export function markLines(e) {
-  const M = {}; recMarks(e).forEach(([s, a, , t]) => { const x = M[s] = M[s] || { [FATH]: new Set(), [TANBIH]: new Set() }; x[t]?.add(a); });
+const linesOf = mk => {
+  const M = {}; mk.forEach(([s, a, , t]) => { const x = M[s] = M[s] || { [FATH]: new Set(), [TANBIH]: new Set() }; x[t]?.add(a); });
   const T = (n, A) => { const L = [...A].sort((x, y) => x - y); return !L.length ? "" : n + (L.length === 1 ? " في الآية " : L.length === 2 ? " في الآيتين " : " في الآيات ") + L.join(" و"); };
   return Object.keys(M).map(s => `${SN[s - 1]}: ` + [T("فتح", M[s][FATH]), T("تنبيه", M[s][TANBIH])].filter(Boolean).join("، "));
+};
+export const markLines = e => linesOf(recMarks(e));
+/* وزن العلامة عند اختيار الأكثر تعثراً */
+export const mkW = m => m[3] === FATH ? TF : 1;
+/* أكثر الآيات تعثراً في عدة سجلات، كل آية مرة واحدة بأشدّ ما كان فيها. عند التساوي الأحدث أولاً */
+function topAyat(rs, max) {
+  const M = new Map(); [...rs].reverse().forEach(e => recMarks(e).forEach(m => { const k = gid(m[0], m[1]), x = M.get(k) || { m: [m[0], m[1], 0, TANBIH], v: 0 }; x.v += mkW(m); if (m[3] === FATH) x.m[3] = FATH; M.set(k, x); }));
+  const L = [...M.values()].sort((a, b) => b.v - a.v); return { mk: L.slice(0, max).map(x => x.m), cut: L.length > max };
 }
+const nextT = (s, e) => { if (gvNew(e) === 1) return `• التالي: إعادة ${rngT(e)}`; const n = nextAfter(sDir(s), e.surah2 || e.surah, e.to); return n ? `• التالي: من ${SN[n[0] - 1]} آية ${n[1]}` : ""; };
+const MKEY = "   (الفتح: لُقّن الكلمة. التنبيه: نُبّه فصحّح بنفسه)";
 /* رسالة ولي الأمر */
 export function parentMsg(s, e, hname) {
   const L = ["السلام عليكم ورحمة الله وبركاته", `تقرير الطالب ${s.name} — ${fmt(e.date)} (${hijri(e.date)})`, ""];
@@ -354,11 +377,39 @@ export function parentMsg(s, e, hname) {
     if (e.juzs && e.juzs.length) L.push(`• اختبار تجريبي: ${e.juzs.map(pn).join("، ")}${e.gRev ? " — " + e.gRev : ""}`);
     exL(e).forEach(x => L.push("• " + exT(x)));
     if (!hasWork(e)) L.push("• لم يُسجّل له إنجاز اليوم");
-    const K = markLines(e); if (K.length) L.push("• مواضع تحتاج إلى مراجعة أكثر:", ...K.map(x => "   - " + x), "   (الفتح: لُقّن الكلمة. التنبيه: نُبّه فصحّح بنفسه)");
-    if (e.surah && gvNew(e) === 1) L.push(`• التالي: إعادة ${rngT(e)}`);
-    else if (e.surah) { const n = nextAfter(sDir(s), e.surah2 || e.surah, e.to); if (n) L.push(`• التالي: من ${SN[n[0] - 1]} آية ${n[1]}`); }
+    const K = markLines(e); if (K.length) L.push("• مواضع تحتاج إلى مراجعة أكثر:", ...K.map(x => "   - " + x), MKEY);
+    const n = e.surah && nextT(s, e); if (n) L.push(n);
   }
   if (e.note) L.push("• ملاحظة المعلم: " + e.note);
+  L.push("", "حلقة " + hname + " — حلقات جامع العجلان");
+  return L.join("\n");
+}
+/* ——— رسالة فترة: أسبوع أو شهر أو فصل ——— */
+const HS = ["حصة واحدة", "حصتين", "حصص", "حصة"], outOf5 = a => a.length ? `${gLabel(mean(a))} (${r1(mean(a))} من 5)` : "";
+/* الحضور بالكلام: «حضر 3 من 4 حصص» */
+export const attT = p => { const n = p.pres + p.abs; return !p.pres ? "غاب عن " + nT(n, HS) : p.abs ? `حضر ${p.pres} من ${nT(n, HS)}` : n === 1 ? "حضر حصة واحدة" : n === 2 ? "حضر الحصتين" : `حضر كل الحصص (${n})`; };
+/* من أول ما حفظه في الفترة إلى آخره */
+export function spanT(rs) {
+  const H = rs.filter(e => e.surah && !isAway(e)); if (!H.length) return "";
+  const f = H[0], l = H[H.length - 1], z = l.surah2 || l.surah;
+  return H.every(e => e.surah === f.surah && (e.surah2 || e.surah) === f.surah) ? rngT({ surah: z, from: Math.min(...H.map(e => e.from)), to: Math.max(...H.map(e => e.to)) }) : `${SN[f.surah - 1]} ${f.from} – ${SN[z - 1]} ${l.to}`;
+}
+/* rs سجلات الطالب في الفترة، الأقدم أولاً، وp مجموعها من perAdd. x: { title, label, hij, till: آخر يوم إن لم تنتهِ الفترة, long: شهر أو فصل, plan, pages: محفوظه كله، now: آخر حفظ له داخل الفترة } */
+export function periodMsg(s, rs, p, x, hname) {
+  const L = ["السلام عليكم ورحمة الله وبركاته", `${x.title} للطالب ${s.name}`, `${x.label} (${x.hij})${x.till ? "، حتى " + fmt(x.till) : ""}`, ""], add = (c, t) => { if (c) L.push("• " + t); }, on = rs.filter(e => !isAway(e)), day = d => fmt(d, x.long ? { day: "numeric", month: "long" } : undefined);
+  add(1, "الحضور: " + attT(p) + (p.exc ? `، منها ${nT(p.exc, ["حصة واحدة", "حصتان", "حصص", "حصة"])} عن بعد` : ""));
+  const off = rs.filter(isAway).map(e => day(e.date)); add(p.pres && off.length && off.length < 6, "أيام الغياب: " + off.join("، "));
+  add(p.none, "حضر دون تسميع: " + nT(p.none, ["مرة واحدة", "مرتان", "مرات", "مرة"]));
+  const nw = outOf5(p.G.nw), rv = outOf5(p.G.rv), span = spanT(rs);
+  add(span, `الحفظ الجديد: ${span}${r1(p.pg) ? `، ${pgT(p.pg)}` : ""}${nw ? " — " + nw : ""}`);
+  add(p.rev, `المراجعة: ${x.long ? nT(p.rev, ["مراجعة واحدة", "مراجعتان", "مراجعات", "مراجعة"]) : [...new Set(on.filter(e => e.rFrom).map(revT))].join("، ")}${rv ? " — " + rv : ""}`);
+  add(p.tests.length, `اختبار تجريبي: ${[...new Set(p.tests)].sort((a, b) => a - b).map(pn).join("، ")}${rv && !p.rev ? " — " + rv : ""}`);
+  p.ex.forEach(e => add(1, exT(e)));
+  add([p.G.nw, p.G.rv, p.G.ex].filter(a => a.length).length > 1 && wAvg(p.G), "المتوسط العام: " + outOf5([wAvg(p.G)]));
+  add(x.plan, "خطة الحفظ: " + x.plan); add(x.pages, `مجموع ما يحفظه الآن: ${pgT(x.pages)}`);
+  const K = topAyat(rs, x.long ? 12 : 20); if (K.mk.length) L.push(K.cut ? "• أكثر المواضع حاجة إلى المراجعة:" : "• مواضع تحتاج إلى مراجعة أكثر:", ...linesOf(K.mk).map(t => "   - " + t), MKEY);
+  const n = x.now && nextT(s, x.now); if (n) L.push(n);
+  const N = rs.filter(e => e.note).slice(-3); if (N.length) L.push("• ملاحظات المعلم:", ...N.map(e => `   - ${day(e.date)}: ${e.note}`));
   L.push("", "حلقة " + hname + " — حلقات جامع العجلان");
   return L.join("\n");
 }
